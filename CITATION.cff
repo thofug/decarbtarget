@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use or refer to this software, please cite it as below. No licence: all rights reserved."
+title: "decarbtarget: deriving, timing and benchmarking corporate emission reduction targets under a cost limit"
+authors:
+  - family-names: Fugger
+    given-names: Thomas
+version: 0.1.0
+date-released: 2026-12-05
+repository-code: "https://github.com/duudsonit/decarbtarget"
+type: software
+keywords:
+  - SBTi
+  - science-based targets
+  - carbon budget
+  - marginal abatement cost
+  - temperature alignment

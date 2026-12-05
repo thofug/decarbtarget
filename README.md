@@ -1,4 +1,4 @@
-# DecarbTargetOpt
+# decarbtarget
 
 `decarbtarget` derives, times and benchmarks corporate emission reduction targets. It runs in four modules:
 
@@ -43,3 +43,27 @@ pytest
 First version, December 2026. Values marked VERIFY or ASSUMPTION in `data/` and `docs/method.md`
 need a check before external use, in particular the V2 residual levels, the SDA pathway values,
 the region data and the CDP-WWF V1.5 parameters.
+
+## Citation
+
+If you use or refer to this tool, its method or its results, please cite the repository:
+
+> Fugger, T. (2026). *decarbtarget: deriving, timing and benchmarking corporate emission
+> reduction targets under a cost limit* (version 0.1.0). Software and documentation.
+> https://github.com/duudsonit/decarbtarget
+
+GitHub shows the same reference under "Cite this repository" (from `CITATION.cff`). For the
+sector-integrated portfolio method behind the related tool `sipd`, cite the dissertation:
+
+> Fugger, T. (2026). *Sector-integrated Portfolio Decarbonisation for Automotive OEMs*.
+> Dissertation, Technische Universität Braunschweig. Vulkan Verlag, Essen. ISBN 978-3-8027-8423-1.
+
+Please also cite the primary sources of any pathway, budget or benchmark you report from this
+tool (listed in `docs/method.md` and in the header of each data file), because the tool only
+applies them.
+
+## Licence
+
+No licence. © 2026 Thomas Fugger, all rights reserved. You may read the code and documentation
+here, but you may not copy, modify, distribute or use them without my written permission. Please
+get in touch if you want to use the work.
