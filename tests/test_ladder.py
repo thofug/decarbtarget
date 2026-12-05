@@ -1,0 +1,69 @@
+import numpy as np
+import pytest
+
+from decarbtarget import load_company
+from decarbtarget.costs import close_gap, max_abatement
+from decarbtarget.inputs import Measure
+from decarbtarget.ladder import build_ladder, recommend
+
+CASE = "examples/industrial_manufacturer.yaml"
+
+
+@pytest.fixture
+def c():
+    return load_company(CASE)
+
+
+def test_close_gap_zero_when_met(c):
+    e = c.emissions()
+    f = float(e.loc[2030, ["s1", "s2"]].sum())
+    g = close_gap(c, ["s1", "s2"], f * 1.1, 2030)
+    assert g.gap_t < 0 and g.cost_eur == 0
+
+
+def test_close_gap_merit_order(c):
+    c.discount_rate = 0.0
+    c.measures = [Measure("cheap", ["s1"], 2027, 10_000, 10.0), Measure("dear", ["s1"], 2027, 10_000, 100.0)]
+    e = c.emissions()
+    f = float(e.loc[2030, ["s1", "s2"]].sum())
+    g = close_gap(c, ["s1", "s2"], f - 5_000, 2030)
+    assert [n for n, _ in g.used] == ["cheap"]
+    # half of the cheap measure for four years (2027-2030) at 10 EUR/t
+    assert g.cost_eur == pytest.approx(0.5 * 10_000 * 10 * 4)
+
+
+def test_close_gap_infeasible_without_fallback(c):
+    c.fallback_cost_eur_per_t = None
+    g = close_gap(c, ["s1", "s2"], 0.0, 2030)
+    assert not g.feasible
+
+
+def test_max_abatement_respects_budget(c):
+    ab, spent = max_abatement(c, ["s1", "s2"], 2030, 1e6)
+    assert spent <= 1e6 + 1e-6 and ab > 0
+
+
+def test_ladder_order_and_pick(c):
+    lad = build_ladder(c)
+    sbti = lad[lad["family"] == "SBTi"]
+    alt = lad[lad["family"] == "Alternative"]
+    assert sbti.index.max() < alt.index.min()
+    assert (alt["implied_temp"] > sbti["implied_temp"].max()).all()
+    rec = recommend(c, lad)
+    assert rec["pick"]["family"] == "SBTi" and rec["pick"]["cost_eur"] <= c.max_additional_cost_eur
+
+
+def test_ladder_redirects_when_limit_tight(c):
+    c.max_additional_cost_eur = 1e5
+    lad = build_ladder(c)
+    rec = recommend(c, lad)
+    assert not rec["sbti_reachable"]
+    assert rec["redirected"] and rec["pick"]["family"] == "Alternative"
+
+
+def test_sda_mandatory_replaces_aca():
+    c = load_company("examples/cement_producer.yaml")
+    lad = build_ladder(c)
+    v1 = lad[lad["rulebook"] == "v1.3.1"]
+    assert len(v1) == 1 and "SDA" in v1["label"].iloc[0]
+    assert np.isfinite(lad["implied_temp"]).all()

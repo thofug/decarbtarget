@@ -1,0 +1,88 @@
+"""Cost of closing the gap between the planning round and a target (MAC merit order).
+
+The planning round (forecast) already contains the planned measures and their cost. This
+module prices what comes on top: additional measures from the case file, cheapest first.
+Gaps no listed measure closes are priced with ``fallback_cost_eur_per_t`` (ramped linearly
+from the submission year to the target year); without a fallback they count as infeasible.
+Costs are cumulative from the measure start to the target year, discounted to the
+submission year at ``discount_rate``.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from .inputs import Company
+
+
+@dataclass
+class GapCost:
+    gap_t: float                     # forecast minus target in the target year
+    cost_eur: float                  # np.inf if not closable
+    used: list[tuple[str, float]] = field(default_factory=list)   # (measure, share deployed)
+    fallback_t: float = 0.0          # gap priced at the fallback rate
+
+    @property
+    def feasible(self) -> bool:
+        return np.isfinite(self.cost_eur)
+
+
+def _df(c: Company, year: int) -> float:
+    return 1.0 / (1.0 + c.discount_rate) ** max(0, year - c.submission_year)
+
+
+def _merit(c: Company, cols: list[str], ty: int):
+    ms = [m for m in c.measures if set(m.columns) & set(cols) and m.start_year <= ty]
+    return sorted(ms, key=lambda m: m.cost_eur_per_t)
+
+
+def close_gap(c: Company, cols: list[str], target_ty: float, ty: int) -> GapCost:
+    f_ty = float(c.emissions().loc[ty, cols].sum())
+    gap = f_ty - target_ty
+    if gap <= 0:
+        return GapCost(gap, 0.0)
+    remaining, cost, used = gap, 0.0, []
+    for m in _merit(c, cols, ty):
+        a_ty = m.abatement(ty)
+        if a_ty <= 0:
+            continue
+        frac = min(1.0, remaining / a_ty)
+        cost += frac * sum(m.abatement(y) * m.cost_eur_per_t * _df(c, y)
+                           for y in range(m.start_year, ty + 1))
+        remaining -= frac * a_ty
+        used.append((m.name, frac))
+        if remaining <= 1e-9:
+            return GapCost(gap, cost, used)
+    if c.fallback_cost_eur_per_t is None:
+        return GapCost(gap, np.inf, used, remaining)
+    start = c.submission_year
+    n = max(1, ty - start)
+    cost += sum(remaining * (y - start) / n * c.fallback_cost_eur_per_t * _df(c, y)
+                for y in range(start + 1, ty + 1))
+    used.append(("fallback rate", 1.0))
+    return GapCost(gap, cost, used, remaining)
+
+
+def max_abatement(c: Company, cols: list[str], ty: int, budget: float) -> tuple[float, float]:
+    """Largest target-year abatement the budget buys (listed measures, then fallback).
+    Returns (abatement in the target year, cost)."""
+    spent, abated = 0.0, 0.0
+    for m in _merit(c, cols, ty):
+        full = sum(m.abatement(y) * m.cost_eur_per_t * _df(c, y) for y in range(m.start_year, ty + 1))
+        if full <= 0:
+            continue
+        frac = min(1.0, (budget - spent) / full)
+        if frac <= 0:
+            break
+        spent += frac * full
+        abated += frac * m.abatement(ty)
+    if c.fallback_cost_eur_per_t and spent < budget:
+        start, n = c.submission_year, max(1, ty - c.submission_year)
+        unit = sum((y - start) / n * c.fallback_cost_eur_per_t * _df(c, y) for y in range(start + 1, ty + 1))
+        if unit > 0:
+            extra = (budget - spent) / unit
+            abated += extra
+            spent = budget
+    return abated, spent

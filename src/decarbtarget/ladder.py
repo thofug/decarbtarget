@@ -1,0 +1,211 @@
+"""Target ladder: the highest ambition the cost limit allows.
+
+Workflow (the entry point of ``decarbtarget run``):
+1. The case file holds the assumptions: planning round (forecast incl. planned measures),
+   events, additional measures with cost, and the maximum additional cost.
+2. Build SBTi target options from the highest ambition down to the SBTi minimum, for every
+   rulebook open in the submission year.
+3. Add alternative targets outside SBTi (AR6 category pathways, carbon budget pathways),
+   keeping only those less ambitious than the SBTi minimum.
+4. Price each rung with the MAC merit order (``costs.py``); recommend the first rung, in
+   order of ambition, whose additional cost stays within the limit.
+Every rung carries an implied temperature (AR6 interpolation) so that SBTi and alternative
+targets compare on one scale.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+
+from . import data_lib
+from .alignment import ar6_category_reduction, ar6_temperature
+from .budgets import allocate
+from .costs import close_gap, max_abatement
+from .inputs import Company
+from .methods import company_category_v2, default_years, s3_significant
+from .pathways import aca_v131, aca_v131_s12, linear_residual, sda_intensity
+from .timing import _rulebooks_for, _s3_cover_v131
+
+AR6_ALTERNATIVES = ["C1", "C2", "C3", "C4", "C5"]
+BUDGET_ALTERNATIVES = [("grandfathering", t) for t in (1.5, 1.7, 2.0, 2.5)] + \
+                      [("geva", t) for t in (1.5, 1.7, 2.0, 2.5)]
+
+
+@dataclass
+class Rung:
+    family: str          # "SBTi" or "Alternative"
+    label: str
+    rulebook: str
+    base_year: int
+    target_year: int
+    s12_target: float
+    s3_target: float | None
+    s3_cover: list[str]
+    note: str = ""
+
+
+def _ref_year(c: Company) -> int:
+    return 2019 if 2019 in c.history.index else int(c.history.index.min())
+
+
+def _sda_s12(c: Company, by: int, ty: int) -> float | None:
+    """Absolute S1+2 target in ``ty`` from the SDA intensity pathway times forecast activity."""
+    info = c.sector_info()
+    key, act = info.get("sda"), c.sda_activity
+    path = data_lib.sda_pathway(key) if key else None
+    if path is None or not act or act not in c.activity.columns or by not in c.activity.index \
+            or ty not in c.activity.index:
+        return None
+    e = c.emissions()
+    i_by = (e.loc[by, "s1"] + e.loc[by, "s2"]) / c.activity.loc[by, act]
+    return float(sda_intensity(i_by, by, ty, path) * c.activity.loc[ty, act])
+
+
+def _sbti_rungs(c: Company) -> list[Rung]:
+    e = c.emissions()
+    cats = c.s3_cols_present()
+    out = []
+    for rid in _rulebooks_for(c.submission_year):
+        rb = data_lib.rulebook(rid)
+        by, mry, ty = default_years(c, rid)
+        if rid == "v1.3.1":
+            tot = c.totals(mry)
+            s3_req = bool(cats) and tot["s3"] / tot["total"] >= rb["scope3"]["trigger_share_of_total"]
+            cover = _s3_cover_v131(e, by, mry, ty, rb["scope3"]["near_term_coverage"], cats) if s3_req else []
+            a = rb["aca"]
+            sda = _sda_s12(c, by, ty) if c.sector_info().get("sda_mandatory") else None
+            for label, nzy, s3key in (("SBTi 1.5 °C all scopes, net zero 2040", 2040, "scope3_15c"),
+                                      ("SBTi 1.5 °C all scopes, net zero 2050", 2050, "scope3_15c"),
+                                      ("SBTi minimum (scope 3 well-below 2 °C)", 2050, "scope3_wb2c")):
+                t12 = aca_v131_s12(e.loc[by, "s1"], e.loc[by, "s2"], e.loc[mry, "s1"], e.loc[mry, "s2"],
+                                   by, mry, ty, a["scope1"], a["scope2"], nzy)
+                t3 = None
+                if cover:
+                    p = a[s3key]
+                    t3 = aca_v131(float(e.loc[by, cover].sum()), float(e.loc[mry, cover].sum()), by, mry, ty,
+                                  p["nza"], p["nzy"], p["larr_min"], nzy).e_target
+                if sda is not None:
+                    out.append(Rung("SBTi", "SBTi 1.5 °C, sector pathway (SDA, mandatory)", rid, by, ty, sda,
+                                    t3, cover, note="S1+2 from SDA intensity (indicative pathway, ASSUMPTION) "
+                                                    "x forecast activity"))
+                    if not cover:
+                        break
+                else:
+                    out.append(Rung("SBTi", label, rid, by, ty, t12.e_target, t3, cover))
+        else:
+            cat, _ = company_category_v2(c)
+            cover = []
+            if cats and cat == "A":
+                tot3 = float(e.loc[mry, cats].sum())
+                cover = s3_significant({x: e.loc[mry, x] / tot3 for x in cats},
+                                       rb["coverage"]["scope3_significant_category"])
+            lr = rb["linear_residual"]
+            for label, nzy in (("SBTi V2, net zero 2040", 2040), ("SBTi V2 minimum, net zero 2050", 2050)):
+                t12 = sum(linear_residual(e.loc[by, col], by, ty, **lr[sc], company_nzy=nzy).e_target
+                          for col, sc in (("s1", "scope1"), ("s2", "scope2")))
+                t3 = (linear_residual(float(e.loc[by, cover].sum()), by, ty, **lr["scope3"],
+                                      company_nzy=nzy).e_target if cover else None)
+                out.append(Rung("SBTi", label, rid, by, ty, t12, t3, cover,
+                                note=f"Category {cat}"))
+    return out
+
+
+def _alternative_rungs(c: Company, ty: int) -> list[Rung]:
+    e = c.emissions()
+    cats = c.s3_cols_present()
+    ref = _ref_year(c)
+    e12_ref = float(e.loc[ref, ["s1", "s2"]].sum())
+    e3_ref = float(e.loc[ref, cats].sum()) if cats else 0.0
+    out = []
+    for k in AR6_ALTERNATIVES:
+        red = ar6_category_reduction(k, ty)
+        label = data_lib.table("ar6_categories.csv").set_index("category").loc[k, "label"]
+        out.append(Rung("Alternative", f"IPCC AR6 {k} pathway ({label})", "AR6", ref, ty,
+                        e12_ref * (1 - red), e3_ref * (1 - red) if cats else None, cats,
+                        note=f"{red:.0%} below {ref}"))
+    last = c.last_actual_year
+    e12_last = float(e.loc[last, ["s1", "s2"]].sum())
+    e3_last = float(e.loc[last, cats].sum()) if cats else 0.0
+    for principle, t in BUDGET_ALTERNATIVES:
+        try:
+            r = allocate(c, principle, temperature=t, scopes="s12")
+        except ValueError:
+            continue
+        rel = float(r.pathway.get(ty, 0.0)) / r.e_ref if r.e_ref else 0.0
+        out.append(Rung("Alternative", f"Carbon budget {t} °C, {principle}", "IPCC AR6 budget", last, ty,
+                        e12_last * rel, e3_last * rel if cats else None, cats,
+                        note=f"{1 - rel:.0%} below {last}; linear budget pathway"))
+    return out
+
+
+def _implied_temperature(c: Company, r: Rung) -> float:
+    e = c.emissions()
+    ref = _ref_year(c)
+    cols = ["s1", "s2"] + list(r.s3_cover if r.s3_target is not None else [])
+    ref_e = float(e.loc[ref, cols].sum())
+    tgt = r.s12_target + (r.s3_target or 0.0)
+    return ar6_temperature(1 - tgt / ref_e, r.target_year) if ref_e else np.nan
+
+
+def build_ladder(c: Company) -> pd.DataFrame:
+    rows = []
+    sbti = _sbti_rungs(c)
+    alt_ty = c.target_year or (sbti[-1].target_year if sbti else c.last_actual_year + 5)
+    rungs = sbti + _alternative_rungs(c, alt_ty)
+    for r in rungs:
+        g12 = close_gap(c, ["s1", "s2"], r.s12_target, r.target_year)
+        g3 = close_gap(c, r.s3_cover, r.s3_target, r.target_year) if r.s3_target is not None else None
+        cost = g12.cost_eur + (g3.cost_eur if g3 else 0.0)
+        used = [f"{n} ({s:.0%})" for n, s in g12.used + (g3.used if g3 else [])]
+        rows.append({
+            "family": r.family, "label": r.label, "rulebook": r.rulebook, "base_year": r.base_year,
+            "target_year": r.target_year, "s12_target": r.s12_target, "s3_target": r.s3_target,
+            "s3_cover": ",".join(x.replace("s3_", "") for x in r.s3_cover) if r.s3_target is not None else "",
+            "gap_s12": g12.gap_t, "gap_s3": g3.gap_t if g3 else np.nan, "cost_eur": cost,
+            "implied_temp": _implied_temperature(c, r), "measures": "; ".join(used), "note": r.note,
+        })
+    df = pd.DataFrame(rows)
+    # identical SBTi targets (e.g. SDA replaces ACA for every V1.3.1 ambition level): keep one row
+    key = df.apply(lambda r: f"{r['rulebook']}|{r['target_year']}|{r['s12_target']:.0f}|"
+                             f"{'-' if pd.isna(r['s3_target']) else round(r['s3_target'])}", axis=1)
+    dup = df["family"].eq("SBTi") & key.duplicated()
+    for k in key[dup].unique():
+        first = key[key.eq(k)].index[0]
+        df.loc[first, "note"] = "; ".join(x for x in (df.loc[first, "note"],
+                                                       "same target for all ambition levels of this rulebook") if x)
+    df = df[~dup]
+    s = df[df["family"] == "SBTi"].sort_values(["implied_temp", "cost_eur"])
+    sbti_floor = s["implied_temp"].max() if not s.empty else -np.inf
+    a = df[(df["family"] == "Alternative") & (df["implied_temp"] > sbti_floor + 1e-9)]
+    a = a.sort_values(["implied_temp", "cost_eur"])
+    df = pd.concat([s, a], ignore_index=True)
+    limit = c.max_additional_cost_eur
+    df["within_limit"] = df["cost_eur"] <= limit if limit is not None else np.isfinite(df["cost_eur"])
+    df.attrs["limit"] = limit
+    return df
+
+
+def recommend(c: Company, ladder: pd.DataFrame) -> dict:
+    """First rung within the cost limit, plus what the full limit buys and the plan alone."""
+    ok = ladder[ladder["within_limit"]]
+    pick = ok.iloc[0] if not ok.empty else None
+    first_sbti = ladder[ladder["family"] == "SBTi"]
+    redirected = pick is not None and pick["family"] != "SBTi"
+    # plan only and full budget, on the S1+2 + all S3 boundary at the alternative target year
+    ty = int(ladder["target_year"].iloc[-1])
+    cols = ["s1", "s2"] + c.s3_cols_present()
+    e = c.emissions()
+    ref = _ref_year(c)
+    f_ty = float(e.loc[ty, cols].sum())
+    ref_e = float(e.loc[ref, cols].sum())
+    out = {"pick": pick, "redirected": redirected, "sbti_reachable": not first_sbti[first_sbti["within_limit"]].empty,
+           "plan_temp": ar6_temperature(1 - f_ty / ref_e, ty), "target_year": ty}
+    if c.max_additional_cost_eur is not None:
+        ab, spent = max_abatement(c, cols, ty, c.max_additional_cost_eur)
+        ab = min(ab, f_ty)
+        out.update(limit_temp=ar6_temperature(1 - (f_ty - ab) / ref_e, ty), limit_abatement=ab,
+                   limit_spent=spent)
+    return out

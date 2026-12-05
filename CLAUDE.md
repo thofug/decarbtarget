@@ -17,6 +17,9 @@ No licence (all rights reserved): do not add a licence file or licence headers.
 - Explain in the docs why each method is chosen, not only what it does.
 
 ## Modules
+0. `ladder.py` + `costs.py`: entry point. Assumptions incl. additional measures and a cost limit;
+   SBTi rungs from highest ambition down, then non-SBTi fallbacks (AR6 C1-C5, budget pathways);
+   recommend the first rung within the limit; implied AR6 temperature as common scale.
 1. `methods.py`: SBTi method selection. Rulebooks `v1.3.1` (CNZS V1.3.1 + NTC V5.3.1 + Method
    Appendix ACA, Eq. 1-10) and `v2.0` (CNZS V2.0, June 2026), switchable. FINZ held open
    (`finz_placeholder`).
@@ -41,4 +44,5 @@ pytest
 - SDA pathway values are placeholders; add official sector tool values where licence allows.
 - CDP-WWF V1.5 regression parameters; AR6 C4-C7 rows marked recalled.
 - Region data indicative; replace with GCB / UN WPP / IMF series.
+- Ladder: measure interactions ignored, linear cost; V2 rungs use ACA-type residuals even in SDA sectors.
 - Module 2 for SDA intensity targets; FINZ module; sipd adapter.

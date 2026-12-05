@@ -100,3 +100,27 @@ def alignment_figure(c: Company, path: Path, scopes: str = "s12", tail: str = "t
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
+
+
+def ladder_figure(ladder: pd.DataFrame, path: Path) -> None:
+    """Target ladder: implied temperature against additional cost, cost limit as a line."""
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    limit = ladder.attrs.get("limit")
+    finite = ladder["cost_eur"].replace(np.inf, np.nan)
+    cap = (np.nanmax(finite) if finite.notna().any() else 1.0) * 1.15 or 1.0
+    for fam, colour, marker in (("SBTi", PALETTE[0], "o"), ("Alternative", PALETTE[1], "s")):
+        d = ladder[ladder["family"] == fam]
+        cost = d["cost_eur"].replace(np.inf, cap) / 1e6
+        ax.scatter(d["implied_temp"], cost, c=colour, marker=marker, s=40, label=fam, zorder=3)
+        for (_, r), y in zip(d.iterrows(), cost):
+            ax.annotate(r["label"].replace("SBTi ", "").replace("IPCC AR6 ", "")[:48], (r["implied_temp"], y),
+                        fontsize=6.5, xytext=(4, 3), textcoords="offset points", color=DARK)
+    if limit is not None:
+        ax.axhline(limit / 1e6, color=GREY, ls="--", lw=1)
+        ax.text(ax.get_xlim()[0], limit / 1e6, " cost limit", va="bottom", fontsize=8, color=GREY)
+    _style(ax, "Target ladder: ambition against additional cost", "Additional cost (m EUR, discounted)")
+    ax.set_xlabel("Implied peak warming (°C, AR6 categories)")
+    ax.legend(frameon=False, fontsize=8)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)

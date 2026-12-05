@@ -43,6 +43,20 @@ events:                         # optional; applied to forecast years
     categories: [11]            # scope 3 categories (omit = all)
     structural: false           # true for M&A: base year recalculation check
     in_forecast: false          # true if the forecast already contains the effect
+
+cost:                           # optional; enables the target ladder recommendation
+  max_additional_eur: 6.0e+07   # cumulative to the target year, on top of the planning round
+  discount_rate: 0.05           # discount to the submission year
+  fallback_eur_per_t: 250       # price for gaps no listed measure closes; omit = not closable
+
+measures:                       # additional measures beyond the planning round (MAC entries)
+  - name: Process heat electrification
+    scope: s1                   # s1 | s2 | s3
+    categories: [1]             # scope 3 only; omit = all categories
+    start_year: 2028
+    ramp_years: 3               # linear ramp to full abatement
+    abatement_t: 40000          # tCO2e per year at full effect
+    cost_eur_per_t: 90          # levelised cost per tonne
 ```
 
 Rules:
@@ -50,4 +64,5 @@ Rules:
 - `s2` is location-based (V2 C9.4 uses the location-based inventory for ambition).
 - `flag` is the FLAG part of scope 1 and 3, used for the 20 % trigger only.
 - History wins where history and forecast overlap.
+- The forecast contains the planned measures. List under `measures` only what comes on top.
 - Use rounded values (two significant figures) and mark non-public inputs as ASSUMPTION in comments.

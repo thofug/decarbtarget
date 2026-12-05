@@ -4,6 +4,58 @@ This document explains what each module computes, which source it follows and wh
 each choice. Values marked ASSUMPTION are our own; values marked VERIFY come from the
 source but were not re-read from the primary text in this build.
 
+## Step 0: target ladder under a cost limit
+
+**Question.** What is the most ambitious target the company can afford on top of its
+planning round, and where does it land if no SBTi target fits the budget?
+
+**Flow.** The user enters the assumptions first: history, the planning-round forecast (which
+already contains the planned measures and their cost), events, additional measures with
+abatement and cost, and a maximum additional cost. The tool then walks down a ladder:
+
+1. SBTi targets from the highest to the lowest ambition, for every rulebook open in the
+   submission year. V1.3.1: 1.5 °C on all scopes with net zero 2040, the same with net zero
+   2050, and the SBTi minimum (scope 3 at well-below 2 °C). V2.0: net zero 2040 and the
+   minimum with net zero 2050. Sectors with a mandatory SDA get one V1.3.1 rung with the S1+2
+   target from the sector pathway times forecast activity.
+2. Alternative targets outside SBTi: IPCC AR6 category pathways C1 to C5 (median reduction
+   vs 2019 in the target year) and carbon budget pathways (grandfathering and GEVA at 1.5,
+   1.7, 2.0 and 2.5 °C, IPCC AR6 budgets). The tool keeps only those less ambitious than the
+   least ambitious SBTi rung, so they act as fallbacks rather than competitors.
+3. Each rung gets a cost (below). The recommendation is the first rung, in order of
+   ambition, whose cost stays within the limit. If that rung is an alternative, the report
+   says so and states that the target is not SBTi-validatable.
+
+The report also shows two reference points: the implied temperature of the planning round
+without additional measures, and the temperature reached if the whole budget goes to the
+cheapest measures regardless of any target.
+
+**Why a ladder and not an optimiser.** Target ambition comes in discrete, named levels that a
+board can approve and a validator can check. A continuous optimum ("1.63 °C") has no
+standard behind it. The ladder keeps the choice between recognised targets and shows the
+price of each step up.
+
+**Cost model.** The gap per scope group is the forecast minus the target in the target year.
+Measures that act on the group's columns close it in merit order, cheapest first, with
+fractional deployment of the last measure. Cost per measure is the deployed share times its
+abatement in each year from its start to the target year, times its cost per tonne,
+discounted to the submission year. A gap left after all listed measures is priced at the
+fallback rate, ramped linearly from the submission year to the target year. Without a
+fallback rate the rung counts as not closable. S1+2 and S3 are priced separately because
+SBTi validates them separately: an S1+2 overachievement does not pay for an S3 gap.
+
+Why a merit order: it is the standard MAC logic and needs only data a planning team has
+(abatement and cost per measure). It ignores interactions between measures and assumes
+costs scale linearly with deployment (ASSUMPTION). Why cumulative to the target year: the
+budget question in a planning round is "how much do we spend until the target is due",
+not the cost in a single year.
+
+**Common scale.** Each rung carries an implied temperature: the reduction vs 2019 over the
+covered scopes in the target year, interpolated across AR6 categories C1 to C8 (median peak
+warming). This lets SBTi and alternative targets sit on one axis. It is a ranking aid, not
+an SBTi or CDP rating, and it compresses near 1.5 °C because the AR6 categories differ little
+in 2030. Rungs with different target years or scope 3 boundaries compare only roughly.
+
 ## Module 1: SBTi method selection
 
 **Question.** Which SBTi target-setting methods apply to this company, which targets are

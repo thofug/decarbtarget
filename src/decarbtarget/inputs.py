@@ -51,6 +51,27 @@ class Event:
 
 
 @dataclass
+class Measure:
+    """An additional abatement measure beyond the planning round (MAC curve entry).
+
+    abatement_t      tCO2e per year once fully effective
+    cost_eur_per_t   specific abatement cost (levelised, EUR per tCO2e)
+    """
+
+    name: str
+    columns: list[str]
+    start_year: int
+    abatement_t: float
+    cost_eur_per_t: float
+    ramp_years: int = 1
+
+    def abatement(self, year: int) -> float:
+        if year < self.start_year:
+            return 0.0
+        return self.abatement_t * min(1.0, (year - self.start_year + 1) / max(1, self.ramp_years))
+
+
+@dataclass
 class Company:
     name: str
     sector: str
@@ -74,6 +95,10 @@ class Company:
     fossil_fuel_revenue_share: float = 0.0
     sda_activity: str | None = None         # activity column for sector intensity (e.g. "production")
     value_added_column: str = "value_added_usd"
+    measures: list[Measure] = field(default_factory=list)
+    max_additional_cost_eur: float | None = None   # cumulative over the target period
+    discount_rate: float = 0.0
+    fallback_cost_eur_per_t: float | None = None   # for gaps no listed measure closes
 
     # ------------------------------------------------------------------ series
     def emissions(self, apply_events: bool = True) -> pd.DataFrame:
@@ -141,6 +166,25 @@ def _activity(block: dict | None) -> pd.DataFrame:
     return df.astype(float)
 
 
+def _columns(it: dict) -> list[str]:
+    cols = it.get("columns")
+    if cols is not None:
+        return list(cols)
+    scope = it.get("scope", "s3")
+    cats = it.get("categories")
+    if scope == "s3" and cats:
+        return [f"s3_{int(c)}" for c in cats]
+    if scope == "s3":
+        return list(S3_CATS)
+    return [scope]
+
+
+def _measures(items: list | None) -> list[Measure]:
+    return [Measure(name=it["name"], columns=_columns(it), start_year=int(it["start_year"]),
+                    abatement_t=float(it["abatement_t"]), cost_eur_per_t=float(it["cost_eur_per_t"]),
+                    ramp_years=int(it.get("ramp_years", 1))) for it in items or []]
+
+
 def _events(items: list | None) -> list[Event]:
     out = []
     for it in items or []:
@@ -188,6 +232,12 @@ def company_from_dict(d: dict) -> Company:
         fossil_fuel_revenue_share=float(c.get("fossil_fuel_revenue_share", 0.0)),
         sda_activity=c.get("sda_activity"),
         value_added_column=c.get("value_added_column", "value_added_usd"),
+        measures=_measures(d.get("measures")),
+        max_additional_cost_eur=(float(d["cost"]["max_additional_eur"])
+                                 if d.get("cost", {}).get("max_additional_eur") is not None else None),
+        discount_rate=float(d.get("cost", {}).get("discount_rate", 0.0)),
+        fallback_cost_eur_per_t=(float(d["cost"]["fallback_eur_per_t"])
+                                 if d.get("cost", {}).get("fallback_eur_per_t") is not None else None),
     )
     validate(comp)
     return comp

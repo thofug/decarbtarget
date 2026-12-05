@@ -1,4 +1,5 @@
 # Example case: anonymised cement producer (dummy data, ASSUMPTION throughout).
+# Cost block and measures: ASSUMPTION (dummy values). The forecast already includes planned measures.
 company:
   name: Cement producer (anonymised)
   sector: cement
@@ -250,3 +251,26 @@ events:
   ramp_years: 5
   change: -0.15
   scope: s1
+cost:
+  max_additional_eur: 20000000.0
+  discount_rate: 0.05
+  fallback_eur_per_t: 300.0
+measures:
+- name: Clinker substitution
+  scope: s1
+  start_year: 2027
+  ramp_years: 3
+  abatement_t: 150000.0
+  cost_eur_per_t: 20.0
+- name: Alternative fuels
+  scope: s1
+  start_year: 2028
+  ramp_years: 3
+  abatement_t: 200000.0
+  cost_eur_per_t: 45.0
+- name: Carbon capture pilot
+  scope: s1
+  start_year: 2030
+  ramp_years: 2
+  abatement_t: 300000.0
+  cost_eur_per_t: 150.0

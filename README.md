@@ -4,6 +4,7 @@
 
 | Module | Question | Basis |
 |---|---|---|
+| 0 `ladder` | What is the most ambitious target the cost limit allows, and which non-SBTi target applies if no SBTi target fits? | Modules 1, 3 and 4 plus a MAC merit order (`costs.py`) |
 | 1 `methods` | Which SBTi methods apply, which targets are mandatory, what ambition do they demand? | SBTi CNZS V1.3.1 and V2.0, switchable |
 | 2 `timing` | Which submission year, base year, target year and scope 3 boundary give the easiest valid target, and which is the most ambitious target the plan still meets? | Module 1 rules plus forecast and regulatory events |
 | 3 `budgets` | What share of the remaining carbon budget can the company claim under different fairness principles? | IPCC AR6 (default) or IGCC 2025 budgets; eight allocation principles |
@@ -16,7 +17,8 @@ principles, and a check of the plan against IPCC pathways.
 
 ```bash
 pip install -e ".[dev]"
-decarbtarget run examples/industrial_manufacturer.yaml       # all modules, report + CSV + figures in results/
+decarbtarget run examples/industrial_manufacturer.yaml       # ladder + all modules, report + CSV + figures in results/
+decarbtarget target examples/cement_producer.yaml             # target ladder under the cost limit
 decarbtarget assess examples/cement_producer.yaml --rulebook v2.0
 decarbtarget budget examples/industrial_manufacturer.yaml --temperature 1.7 --source igcc_2025
 decarbtarget align examples/industrial_manufacturer.yaml --scopes s123 --tail net_zero
@@ -28,7 +30,7 @@ pytest
 
 - `src/decarbtarget/`: `inputs.py` (case file, events), `pathways.py` (ACA, linear residual,
   SDA, intensity), `methods.py` (Module 1), `timing.py` (Module 2), `budgets.py` (Module 3),
-  `alignment.py` (Module 4), `report.py`, `figures.py`, `cli.py`, `interactive.py`.
+  `alignment.py` (Module 4), `costs.py` (MAC merit order), `ladder.py` (target ladder), `report.py`, `figures.py`, `cli.py`, `interactive.py`.
 - `src/decarbtarget/data/`: rulebooks, sector catalogue, SDA pathways (indicative), IPCC AR6 and
   IGCC 2025 budgets, AR6 scenario categories, CDP-WWF regression, region data (indicative).
 - `examples/`: anonymised dummy cases.

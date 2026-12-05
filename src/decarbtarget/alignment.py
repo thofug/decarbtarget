@@ -158,3 +158,21 @@ def temperature_alignment(c: Company, scopes: str = "s12", tail: str = "trend", 
     df.attrs["scopes"] = scopes
     df.attrs["tail"] = tail
     return df
+
+
+def ar6_category_reduction(category: str, year: int) -> float:
+    """Median GHG reduction vs 2019 of an AR6 category in ``year`` (linear between milestones)."""
+    cat = data_lib.table("ar6_categories.csv").set_index("category").loc[category]
+    xs = [2019, 2030, 2040, 2050]
+    ys = [0.0, cat["red_2030"], cat["red_2040"], cat["red_2050"]]
+    return float(np.interp(year, xs, ys))
+
+
+def ar6_temperature(reduction: float, year: int) -> float:
+    """Median peak warming implied by a reduction vs 2019 in ``year``, interpolated across
+    AR6 categories C1-C8 (clamped to the C1 and C8 values)."""
+    cat = data_lib.table("ar6_categories.csv")
+    x = np.array([ar6_category_reduction(k, year) for k in cat["category"]])
+    y = cat["peak_warming"].to_numpy(float)
+    order = np.argsort(x)
+    return float(np.interp(reduction, x[order], y[order]))

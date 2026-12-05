@@ -9,11 +9,13 @@ import yaml
 from . import data_lib
 
 
-def _ask(q: str, default=None, cast=str):
+def _ask(q: str, default=None, cast=str, optional: bool = False):
     while True:
         raw = input(f"{q}{f' [{default}]' if default is not None else ''}: ").strip()
         if not raw and default is not None:
             return default
+        if not raw and optional:
+            return None
         try:
             return cast(raw)
         except ValueError:
@@ -56,6 +58,22 @@ def questionnaire(path: str | Path = "case.yaml") -> None:
                        "kind": _ask("  step or ramp", "step"), "ramp_years": _ask("  ramp years", 1, int),
                        "scope": _ask("  scope (s1/s2/s3)", "s3"),
                        "structural": _ask("  structural boundary change (y/n)", "n").lower().startswith("y")})
-    doc = {"company": comp, "emissions": {"history": history, "forecast": forecast}, "events": events}
+    cost = {"max_additional_eur": _ask("Maximum additional decarbonisation cost beyond the planning round, "
+                                       "cumulative to the target year (EUR, empty = no limit)", None, float, optional=True),
+            "discount_rate": _ask("Discount rate", 0.0, float),
+            "fallback_eur_per_t": _ask("Cost for gaps no listed measure closes (EUR/t, empty = infeasible)", None, float, optional=True)}
+    measures = []
+    while _ask("Add an additional measure beyond the planning round? (y/n)", "n").lower().startswith("y"):
+        measures.append({"name": _ask("  name"), "scope": _ask("  scope (s1/s2/s3)", "s1"),
+                         "start_year": _ask("  start year", cast=int),
+                         "ramp_years": _ask("  ramp years", 1, int),
+                         "abatement_t": _ask("  abatement per year at full effect (tCO2e)", cast=float),
+                         "cost_eur_per_t": _ask("  cost (EUR/tCO2e)", cast=float)})
+        if measures[-1]["scope"] == "s3":
+            cats = _ask("  scope 3 categories (space separated, empty = all)", "")
+            if cats:
+                measures[-1]["categories"] = [int(x) for x in cats.split()]
+    doc = {"company": comp, "emissions": {"history": history, "forecast": forecast}, "events": events,
+           "cost": {k: v for k, v in cost.items() if v is not None}, "measures": measures}
     Path(path).write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
     print(f"Written {path}. Add activity data (value_added_usd, production) by hand if needed.")

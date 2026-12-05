@@ -106,3 +106,54 @@ def alignment_md(df: pd.DataFrame) -> str:
     if not ok.empty:
         out += ["", f"Range across methods: {ok.min():.1f} to {ok.max():.1f} °C, median {ok.median():.1f} °C."]
     return "\n".join(out) + "\n"
+
+
+def _eur(x) -> str:
+    if x is None or (isinstance(x, float) and np.isnan(x)):
+        return "-"
+    if not np.isfinite(x):
+        return "not closable"
+    return f"{x / 1e6:,.1f} m EUR"
+
+
+def ladder_md(c: Company, ladder: pd.DataFrame, rec: dict) -> str:
+    limit = ladder.attrs.get("limit")
+    out = ["## Step 0: target ladder under the cost limit", ""]
+    out.append(f"Cost limit for measures beyond the planning round: **{_eur(limit) if limit is not None else 'none set'}** "
+               f"(cumulative to the target year, discounted at {c.discount_rate:.0%} to {c.submission_year}).")
+    pick = rec["pick"]
+    if pick is None:
+        out.append("\n**No rung fits the cost limit.** Raise the limit, add measures, or accept the planning "
+                   "round as it stands (see the temperature below).")
+    elif rec["redirected"]:
+        out.append(f"\n**No SBTi target fits the cost limit.** Recommended alternative: **{pick['label']}** "
+                   f"(target year {pick['target_year']}, implied {pick['implied_temp']:.2f} °C, "
+                   f"additional cost {_eur(pick['cost_eur'])}). This target is not SBTi-validatable.")
+    else:
+        out.append(f"\nRecommended: **{pick['label']}** ({pick['rulebook']}, base year {pick['base_year']}, "
+                   f"target year {pick['target_year']}, implied {pick['implied_temp']:.2f} °C, "
+                   f"additional cost {_eur(pick['cost_eur'])}).")
+    out.append(f"\nPlanning round without additional measures: implied {rec['plan_temp']:.2f} °C "
+               f"(all scopes, {rec['target_year']}).")
+    if "limit_temp" in rec:
+        out.append(f"Full cost limit spent on the cheapest measures: {rec['limit_abatement'] / 1e3:,.0f} kt abated in "
+                   f"{rec['target_year']}, implied {rec['limit_temp']:.2f} °C.")
+    out += ["", "| # | Family | Target | Rulebook | BY | TY | S1+2 target | S3 target | S3 cover | Gap S1+2 | Gap S3 | "
+            "Add. cost | Implied °C | Within limit |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for i, r in ladder.iterrows():
+        s3t = None if r["s3_target"] is None or pd.isna(r["s3_target"]) else r["s3_target"]
+        out.append(f"| {i + 1} | {r['family']} | {r['label']} | {r['rulebook']} | {r['base_year']} | {r['target_year']} | "
+                   f"{_num(r['s12_target'])} | {_num(s3t)} | {r['s3_cover'] or '-'} | {_num(r['gap_s12'])} | "
+                   f"{_num(r['gap_s3'])} | {_eur(r['cost_eur'])} | {r['implied_temp']:.2f} | "
+                   f"{'yes' if r['within_limit'] else 'no'} |")
+    out += ["", "Negative gaps mean the planning round already beats the target. Measures used by each rung:", ""]
+    out += [f"- {i + 1}. {r['label']}: {r['measures']}" for i, r in ladder.iterrows() if r["measures"]]
+    notes = [f"- {i + 1}. {r['label']}: {r['note']}" for i, r in ladder.iterrows()
+             if r["family"] == "SBTi" and r["note"]]
+    if notes:
+        out += ["", "Notes:", ""] + notes
+    out += ["", "Implied temperature: reduction vs 2019 over the covered scopes in the target year, interpolated "
+            "across IPCC AR6 categories (median peak warming). It puts SBTi and alternative targets on one scale; "
+            "it is not an SBTi or CDP rating.", ""]
+    return "\n".join(out)

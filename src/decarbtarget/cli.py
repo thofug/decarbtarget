@@ -1,5 +1,6 @@
 """Command line interface.
 
+decarbtarget target  case.yaml                           target ladder: highest ambition within the cost limit
 decarbtarget assess  case.yaml [--rulebook v1.3.1|v2.0|both]
 decarbtarget timing  case.yaml
 decarbtarget budget  case.yaml [--temperature 1.5] [--likelihood 0.5] [--source ipcc_ar6|igcc_2025] [--scopes s12|s123]
@@ -19,6 +20,7 @@ from . import report
 from .alignment import temperature_alignment
 from .budgets import allocate_all
 from .inputs import load_company
+from .ladder import build_ladder, recommend
 from .methods import assess
 from .timing import optimise
 
@@ -31,7 +33,7 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="decarbtarget", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("assess", "timing", "budget", "align", "run"):
+    for name in ("target", "assess", "timing", "budget", "align", "run"):
         p = sub.add_parser(name)
         p.add_argument("case")
         p.add_argument("--rulebook", default="both", choices=["v1.3.1", "v2.0", "both"])
@@ -51,6 +53,9 @@ def main(argv: list[str] | None = None) -> None:
         return
     c = load_company(a.case)
     parts = [f"# {c.name}", ""]
+    if a.cmd in ("target", "run"):
+        lad = build_ladder(c)
+        parts.append(report.ladder_md(c, lad, recommend(c, lad)))
     if a.cmd in ("assess", "run"):
         for rid in _rulebooks(a.rulebook):
             parts.append(report.assessment_md(c, assess(c, rid)))
@@ -72,6 +77,9 @@ def main(argv: list[str] | None = None) -> None:
         out.mkdir(parents=True, exist_ok=True)
         (out / "report.md").write_text(text, encoding="utf-8")
         from . import figures
+        if a.cmd in ("target", "run"):
+            lad.to_csv(out / "target_ladder.csv", index=False)
+            figures.ladder_figure(lad, out / "fig_ladder.png")
         if a.cmd in ("timing", "run"):
             res["all"].to_csv(out / "timing_candidates.csv", index=False)
             figures.timing_figure(c, res, out / "fig_timing.png")

@@ -1,5 +1,6 @@
 # Example case: anonymised industrial manufacturer (dummy data, ASSUMPTION throughout).
 # Values rounded to two significant figures. Forecast = planning round without the listed events.
+# Cost block and measures: ASSUMPTION (dummy values). The forecast already includes planned measures.
 company:
   name: Industrial manufacturer (anonymised)
   sector: cross_sector
@@ -399,3 +400,44 @@ events:
   change: 0.08
   scope: s1
   structural: true
+cost:
+  max_additional_eur: 60000000.0
+  discount_rate: 0.05
+  fallback_eur_per_t: 250.0
+measures:
+- name: Green electricity PPA
+  scope: s2
+  start_year: 2027
+  ramp_years: 2
+  abatement_t: 40000.0
+  cost_eur_per_t: 15.0
+- name: Process heat electrification
+  scope: s1
+  start_year: 2028
+  ramp_years: 3
+  abatement_t: 40000.0
+  cost_eur_per_t: 90.0
+- name: Low-carbon steel and aluminium sourcing
+  scope: s3
+  categories:
+  - 1
+  start_year: 2028
+  ramp_years: 4
+  abatement_t: 300000.0
+  cost_eur_per_t: 70.0
+- name: Product efficiency beyond regulation
+  scope: s3
+  categories:
+  - 11
+  start_year: 2029
+  ramp_years: 3
+  abatement_t: 400000.0
+  cost_eur_per_t: 45.0
+- name: Logistics modal shift
+  scope: s3
+  categories:
+  - 4
+  start_year: 2027
+  ramp_years: 2
+  abatement_t: 30000.0
+  cost_eur_per_t: 55.0
