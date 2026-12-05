@@ -135,5 +135,39 @@
     "quote": "2024 values restated after an acquisition."
    }
   }
+ ],
+ "comparatives": [
+  {
+   "field": "scope1",
+   "category": null,
+   "fiscal_year": 2024,
+   "reported": {
+    "value": 1300000,
+    "unit": "t CO2e",
+    "citation": {
+     "page": 4,
+     "quote": "1,234,000   1,300,000"
+    },
+    "confidence": "high",
+    "note": ""
+   },
+   "restated": true
+  },
+  {
+   "field": "scope3_total",
+   "category": null,
+   "fiscal_year": 2024,
+   "reported": {
+    "value": 10100000,
+    "unit": "t CO2e",
+    "citation": {
+     "page": 4,
+     "quote": "9,870,000  10,100,000"
+    },
+    "confidence": "high",
+    "note": ""
+   },
+   "restated": true
+  }
  ]
 }

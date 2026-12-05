@@ -30,6 +30,7 @@ Rules:
 - Targets: list every emission target in the report, including net-zero targets, with base year, target year and reduction as printed.
 - Levers: KPIs that show progress on decarbonisation levers, e.g. renewable electricity share, share of electric products in sales, suppliers with science-based targets.
 - Climate capex: EU Taxonomy-aligned capex or other climate-related investment as printed.
+- Comparatives: every earlier-year value the report prints for scope 1, scope 2 (both methods), scope 3 total, scope 3 categories and total emissions, including base-year values; mark restated ones.
 - framework: "ESRS" for a CSRD sustainability statement, "GRI" for a GRI-based report, else "other".
 - confidence: "high" if the value is printed in a table or sentence clearly for that year and scope, "medium" if you had to choose between candidates, "low" if uncertain."""
 
@@ -109,8 +110,17 @@ def build_year(path: Path, slug: str, fy: int, url: str, pages: list[int], x: Ye
             flags.append(f"{name}: quote not found on page {f.citation.page}")
         if f.citation is not None and f.citation.value_found is False:
             flags.append(f"{name}: value {f.reported_value} not found on page {f.citation.page}")
+    comps = []
+    for c in x.comparatives:
+        name = f"s3_{c.category}" if c.field == "scope3_category" else c.field
+        if c.field == "scope3_category" and not c.category:
+            continue
+        f = _field(path, pages, c.reported)
+        comps.append({"field": name, "fiscal_year": c.fiscal_year, "restated": c.restated,
+                      "value": f.model_dump()})
     return ReportYear(company_slug=slug, fiscal_year=fy, framework=x.framework, source_url=url,
-                      pdf_sha256=pdf.sha256(path), pages_sent=pages, fields=fields, extraction=x, flags=flags)
+                      pdf_sha256=pdf.sha256(path), pages_sent=pages, fields=fields, comparatives=comps,
+                      extraction=x, flags=flags)
 
 
 def extract_year(path: Path, slug: str, fy: int, url: str, llm: LLM, out_dir: Path | None = None) -> ReportYear:

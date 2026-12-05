@@ -102,6 +102,16 @@ class RestatementNote(BaseModel):
     citation: Citation
 
 
+class Comparative(BaseModel):
+    field: Literal["scope1", "scope2_location", "scope2_market", "scope3_total", "total_reported",
+                   "scope3_category"]
+    category: int | None = Field(description="Scope 3 category number if field is scope3_category, else null.")
+    fiscal_year: int = Field(description="The earlier year this printed value belongs to.")
+    reported: ReportedValue
+    restated: bool = Field(description="True if the report marks this earlier-year value as restated or "
+                                       "recalculated.")
+
+
 class YearExtraction(BaseModel):
     """What the model returns for one report."""
     fiscal_year: int
@@ -118,6 +128,8 @@ class YearExtraction(BaseModel):
     levers: list[Lever]
     climate_capex: list[ClimateCapex]
     restatement_notes: list[RestatementNote]
+    comparatives: list[Comparative] = Field(description="Values for earlier years printed in this report "
+                                                        "(prior-year columns, base-year values), as printed.")
 
 
 # ---- stored per year (Python-made fields) --------------------------------------------------
@@ -148,5 +160,6 @@ class ReportYear(BaseModel):
     pdf_sha256: str
     pages_sent: list[int]           # original physical pages the model saw
     fields: dict[str, Field_]       # scope1, scope2_location, scope2_market, scope3_total, total_reported, s3_<n>
+    comparatives: list[dict] = []   # {"field", "fiscal_year", "restated", "value": Field_ as dict}
     extraction: YearExtraction      # raw model output, for audit
     flags: list[str] = []
