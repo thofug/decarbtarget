@@ -6,8 +6,8 @@ import matplotlib
 
 matplotlib.use("Agg")
 matplotlib.rcParams["pdf.fonttype"] = 42
-import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
+import matplotlib.pyplot as plt
+from matplotlib.backends.backend_pdf import PdfPages
 
 PAGES = [
     ["Example Industries AG", "Sustainability Report 2025"],

@@ -75,7 +75,7 @@ def quote_on_page(path: Path, page: int, quote: str) -> bool:
 def number_variants(value: float) -> set[str]:
     """Printed forms of a number: 1234567.8 -> '1,234,567.8', '1.234.567,8', '1 234 567,8', ..."""
     out = set()
-    for decimals in range(0, 4):
+    for decimals in range(4):
         s = f"{value:,.{decimals}f}"
         if decimals and float(s.replace(",", "")) != round(value, decimals):
             continue

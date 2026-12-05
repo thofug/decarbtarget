@@ -57,11 +57,32 @@ class ParseResult:
     stop_reason: str | None = None
 
 
+@dataclass
+class ChatResult:
+    content: list[dict]       # assistant content blocks as plain dicts (sent back unchanged)
+    stop_reason: str | None
+    usage: dict
+    model: str
+    cached: bool
+
+    @property
+    def text(self) -> str:
+        return "".join(b.get("text", "") for b in self.content if b.get("type") == "text")
+
+    def tool_uses(self) -> list[dict]:
+        return [b for b in self.content if b.get("type") == "tool_use"]
+
+
 class LLM(Protocol):
     def parse(self, *, step: str, system: str, content: list[dict], schema: type[BaseModel],
               key_parts: list[str], max_tokens: int = 64000) -> ParseResult: ...
 
     def upload(self, data: bytes, name: str, sha: str) -> str: ...
+
+
+class ChatLLM(Protocol):
+    def chat(self, *, step: str, system: str, messages: list[dict], tools: list[dict],
+             schema: type[BaseModel], max_tokens: int = 32000) -> ChatResult: ...
 
 
 def _key(*parts: Any) -> str:
@@ -138,13 +159,60 @@ class ClaudeLLM:
         self._log(step, res, cost=cost_usd(msg.model, usage))
         return res
 
-    def _log(self, step: str, res: ParseResult, cost: float) -> None:
+    # -- tool loop turn ------------------------------------------------------------------------
+    def chat(self, *, step, system, messages, tools, schema, max_tokens=32000) -> ChatResult:
+        """One assistant turn with client tools and a structured final answer. Cached per turn on
+        the full message list, so a repeated run replays the same tool loop offline."""
+        model = model_for(step)
+        key = _key("chat", model, system, messages, tools, schema.model_json_schema())
+        path = self.cache_dir / "llm" / f"{key}.json"
+        if path.exists():
+            rec = json.loads(path.read_text())
+            res = ChatResult(rec["content"], rec["stop_reason"], rec["usage"], rec["model"], True)
+            self._log(step, res, cost=0.0)
+            return res
+        if self.offline:
+            raise RuntimeError(f"offline mode: no cached response for {step} ({key[:12]})")
+        with self.client().beta.messages.stream(
+            model=model, max_tokens=max_tokens,
+            system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+            messages=messages, tools=tools, thinking={"type": "adaptive"}, output_format=schema,
+            betas=[FALLBACK_BETA], fallbacks="default",
+        ) as stream:
+            msg = stream.get_final_message()
+        if msg.stop_reason == "refusal":
+            raise RuntimeError(f"model declined the {step} request: {msg.stop_details}")
+        if msg.stop_reason == "max_tokens":
+            raise RuntimeError(f"{step}: output hit max_tokens ({max_tokens})")
+        u = msg.usage
+        usage = {k: int(getattr(u, k, 0) or 0) for k in
+                 ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")}
+        res = ChatResult([_block(b) for b in msg.content], msg.stop_reason, usage, msg.model, False)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"content": res.content, "stop_reason": res.stop_reason, "usage": usage,
+                                    "model": msg.model, "request_id": msg._request_id,
+                                    "created": time.strftime("%Y-%m-%dT%H:%M:%S")}, indent=1))
+        self._log(step, res, cost=cost_usd(msg.model, usage))
+        return res
+
+    def _log(self, step: str, res, cost: float) -> None:
         if self.usage_log is None:
             return
         self.usage_log.parent.mkdir(parents=True, exist_ok=True)
         with self.usage_log.open("a") as f:
             f.write(json.dumps({"step": step, "model": res.model, "cached": res.cached,
                                 **res.usage, "cost_usd": round(cost, 4)}) + "\n")
+
+
+_KEEP = {"text": ("type", "text"), "thinking": ("type", "thinking", "signature"),
+         "redacted_thinking": ("type", "data"), "tool_use": ("type", "id", "name", "input")}
+
+
+def _block(b) -> dict:
+    """An SDK content block as the plain dict the API accepts back in the next turn."""
+    d = b.model_dump(exclude_none=True)
+    keep = _KEEP.get(d.get("type"))
+    return {k: d[k] for k in keep if k in d} if keep else d
 
 
 def usage_summary(path: Path) -> dict:

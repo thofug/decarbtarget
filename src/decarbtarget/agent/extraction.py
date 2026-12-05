@@ -16,7 +16,14 @@ from pydantic import BaseModel, ValidationError
 
 from . import pdf
 from .llm import LLM
-from .models import CheckedCitation, Citation, Field_, ReportedValue, ReportYear, YearExtraction
+from .models import (
+    CheckedCitation,
+    Citation,
+    Field_,
+    ReportedValue,
+    ReportYear,
+    YearExtraction,
+)
 from .units import to_tco2e
 
 SYSTEM = """You extract greenhouse gas data from a corporate sustainability report for an audit trail.
@@ -123,8 +130,10 @@ def build_year(path: Path, slug: str, fy: int, url: str, pages: list[int], x: Ye
                       extraction=x, flags=flags)
 
 
-def extract_year(path: Path, slug: str, fy: int, url: str, llm: LLM, out_dir: Path | None = None) -> ReportYear:
-    """Extract one report. Writes ``<out_dir>/<fy>.json`` if ``out_dir`` is given."""
+def extract_year(path: Path, slug: str, fy: int, url: str, llm: LLM, out_dir: Path | None = None,
+                 run: int = 0) -> ReportYear:
+    """Extract one report. Writes ``<out_dir>/<fy>.json`` if ``out_dir`` is given. ``run`` > 0 makes
+    an independent repeat (own cache entry) for the stability metric."""
     path = Path(path)
     pages = pdf.pages_to_send(path)
     n = pdf.page_count(path)
@@ -143,7 +152,7 @@ def extract_year(path: Path, slug: str, fy: int, url: str, llm: LLM, out_dir: Pa
     for attempt in range(2):
         res = llm.parse(step="extraction", system=SYSTEM, schema=YearExtraction,
                         content=[doc, {"type": "text", "text": _instruction(fy, note)}],
-                        key_parts=[sha, pages, fy, note])
+                        key_parts=[sha, pages, fy, note] + ([f"run{run}"] if run else []))
         try:
             x = YearExtraction.model_validate_json(res.text)
         except ValidationError as e:

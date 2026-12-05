@@ -1,0 +1,27 @@
+# Generic measure library for the agent's adapter B. One row per measure; sector "*" applies to
+# every sector, other rows add to the generic ones for that sector key (data/sectors.yaml).
+# share: share of the emissions of the scope or categories it acts on (latest actual year) that the
+#        measure removes at full ramp. Disclosed lever KPIs (lever_key) reduce the remaining share.
+# start_offset: years after the latest actual year; ramp_years: linear ramp to full abatement.
+# tier costs: EUR per t, half the abatement at the low cost and half at the high cost.
+# ASSUMPTION throughout: indicative values for a first ladder run, not company data. Cost ranges are
+# informed by public sources (IRENA Renewable Power Generation Costs 2024, IEA Net Zero Roadmap 2023,
+# Energy Transitions Commission sector reports, EU ETS price range); VERIFY before quoting any row.
+sector,name,scope,categories,share,start_offset,ramp_years,cost_low,cost_high,lever_key,source
+*,Renewable electricity (PPA and on-site),s2,,0.80,0,3,10,40,renewable_electricity,IRENA 2024 (VERIFY)
+*,Energy efficiency in operations,s1,,0.10,0,3,0,40,,IEA Net Zero Roadmap 2023 (VERIFY)
+*,Fleet electrification,s1,,0.05,0,4,60,120,fleet,IEA Global EV Outlook 2024 (VERIFY)
+*,Process and space heat electrification,s1,,0.30,1,5,80,160,heat,IEA Net Zero Roadmap 2023 (VERIFY)
+*,Supplier engagement on low-carbon materials,s3,1,0.15,1,5,50,120,suppliers,Energy Transitions Commission (VERIFY)
+*,Logistics optimisation and modal shift,s3,4;9,0.20,0,4,40,90,logistics,IEA Net Zero Roadmap 2023 (VERIFY)
+*,Business travel policy,s3,6,0.30,0,2,10,60,travel,ASSUMPTION
+*,Commuting and remote work,s3,7,0.20,0,3,20,60,commuting,ASSUMPTION
+*,Product energy efficiency,s3,11,0.10,2,5,80,200,use_phase,IEA Net Zero Roadmap 2023 (VERIFY)
+automotive,Battery-electric share beyond plan,s3,11,0.20,1,6,60,150,ev_share,IEA Global EV Outlook 2024 (VERIFY)
+automotive,Low-carbon steel and aluminium,s3,1,0.10,2,5,80,150,green_steel,Energy Transitions Commission (VERIFY)
+cement,Clinker substitution,s1,,0.15,0,4,20,60,,IEA Cement Roadmap 2018 (VERIFY)
+cement,Carbon capture and storage,s1,,0.40,4,6,100,180,ccs,IEA Net Zero Roadmap 2023 (VERIFY)
+iron_steel,Hydrogen direct reduction,s1,,0.40,3,6,90,180,,Energy Transitions Commission (VERIFY)
+chemicals,Electric cracking and heat pumps,s1,,0.25,3,6,100,200,,IEA Net Zero Roadmap 2023 (VERIFY)
+chemicals,Bio-based and recycled feedstock,s3,1,0.10,1,5,100,250,,ASSUMPTION
+ict,Data centre efficiency and renewable supply,s3,1;2,0.10,1,4,30,90,,ASSUMPTION

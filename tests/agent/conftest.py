@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 
 import pytest
@@ -6,7 +5,7 @@ import pytest
 pytest.importorskip("pydantic")
 pytest.importorskip("pypdf")
 
-from decarbtarget.agent.llm import ParseResult  # noqa: E402
+from decarbtarget.agent.llm import ParseResult
 
 FIX = Path(__file__).parent / "fixtures"
 

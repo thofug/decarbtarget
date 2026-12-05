@@ -37,6 +37,40 @@ pytest
 - `examples/`: anonymised dummy cases and case 1 (`premium_automaker.yaml`, public data, built by
   `scripts/premium_automaker/build_case.py`, write-up in `docs/cases/premium_automaker.md`).
 - `docs/method.md`: formulas, sources and reasoning per module. `docs/input_spec.md`: case file format.
+- `src/decarbtarget/agent/`, `src/decarbtarget/eval/`: agent layer and its evaluation (`docs/agent.md`).
+
+## Agent
+
+`decarbtarget agent` reads a company's last five sustainability reports and recommends a target.
+The model reads and judges; Python counts: every extracted value carries a page and a verbatim
+quote that Python checks, missing data becomes an assumption the user approves, and the model
+never computes a number that ends up in the output. Details: `docs/agent.md`.
+
+```mermaid
+flowchart LR
+  A[Report PDFs<br/>upload, URL or web search] --> B[Extract per year<br/>values as printed + page + quote]
+  B --> C[Validate<br/>Python checks]
+  C --> D[Reconcile<br/>model labels, Python applies rules]
+  D --> E[Evidence<br/>realised rates, target delivery]
+  E --> F[Assumptions<br/>assumptions.yaml, human approval]
+  F --> G[Decide<br/>tool loop on the optimiser]
+  G --> H[memo.md + result.json]
+```
+
+```bash
+pip install -e ".[agent]"
+export ANTHROPIC_API_KEY=...                     # never commit it
+cp companies.example.yaml companies.local.yaml   # optional: report URLs per year
+decarbtarget agent --company "Example AG" --pdf-dir ~/reports/example   # or PDFs in data/reports/<slug>/<FY>.pdf
+decarbtarget agent --company "Example AG" --interactive --budget 5e8    # approve assumptions, set the cost limit
+decarbtarget agent --company "Example AG" --no-llm --offline            # reuse extractions, optimiser pick only
+make eval                                        # after `decarbtarget annotate --company ...` and filling eval/gold/
+```
+
+Company names, PDFs, model responses, outputs and gold files stay in git-ignored folders
+(`companies.local.yaml`, `data/`, `.cache/`, `out/`, `eval/`). Evaluation results on real reports
+are not in this repo yet. Limits: scope 2 location- versus market-based mismatch, generic measure
+library, budget proxy from climate capex, SDA sectors run as cross-sector (see `docs/agent.md`).
 
 ## Status
 

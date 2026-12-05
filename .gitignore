@@ -9,4 +9,5 @@ __pycache__/
 /out/
 /eval/gold/
 /eval/results.md
+/eval/usage/
 companies.local.yaml

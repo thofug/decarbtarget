@@ -1,8 +1,14 @@
 """Step 1: get the last five sustainability reports and record where they came from.
 
-Primary path: ``companies.local.yaml`` lists each company with optional report URLs per fiscal
-year. Fallback: the web search tool looks for the PDF on the company's own domain. Every
-download is checked (PDF header, domain) and recorded in ``data/reports/<slug>/manifest.json``.
+Three ways in, in this order:
+
+1. Uploaded files: a PDF already at ``data/reports/<slug>/<FY>.pdf`` (or copied there from
+   ``--pdf-dir``) is registered as source ``local``.
+2. ``companies.local.yaml`` lists report URLs or local paths per fiscal year.
+3. Fallback: the web search tool looks for the PDF on the company's own domain.
+
+Every file is checked (PDF header, domain for web finds) and recorded in
+``data/reports/<slug>/manifest.json``.
 Company names stay in git-ignored files (``companies.local.yaml``, ``data/``).
 """
 
@@ -11,6 +17,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import re
+import shutil
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
@@ -63,14 +70,60 @@ def _on_domain(url: str, domain: str) -> bool:
     return host == domain or host.endswith("." + domain)
 
 
+def _is_local(ref: str) -> bool:
+    return "://" not in ref
+
+
+def fetch(ref: str, dest: Path, timeout: int = 120) -> None:
+    """Copy a local path or download a URL to ``dest``; refuse anything that is not a PDF."""
+    if _is_local(ref):
+        data = Path(ref).expanduser().read_bytes()
+        if not data.startswith(b"%PDF"):
+            raise ValueError(f"not a PDF: {ref}")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data)
+        return
+    download(ref, dest, timeout)
+
+
+def years_in_name(name: str) -> list[int]:
+    return [int(y) for y in re.findall(r"(?<!\d)(20\d\d)(?!\d)", name)]
+
+
+def import_pdfs(pdf_dir: Path, slug: str, years: list[int], data_dir: Path = Path("data")) -> dict[int, Path]:
+    """Copy uploaded PDFs into ``data/reports/<slug>/<FY>.pdf``.
+
+    A file counts for fiscal year FY if its name is ``<FY>.pdf`` or holds FY as the only year
+    (``sustainability-report-2024.pdf``). Names with two years (``2024-2025``) are skipped: the
+    fiscal year is ambiguous, so rename such files to ``<FY>.pdf``."""
+    folder = data_dir / "reports" / slug
+    found: dict[int, Path] = {}
+    for f in sorted(Path(pdf_dir).glob("*.pdf")) + sorted(Path(pdf_dir).glob("*.PDF")):
+        ys = years_in_name(f.stem)
+        fy = int(f.stem) if f.stem.isdigit() else (ys[0] if len(ys) == 1 else None)
+        if fy in years and fy not in found:
+            if f.read_bytes()[:4] != b"%PDF":
+                continue
+            folder.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(f, folder / f"{fy}.pdf")
+            found[fy] = f
+    return found
+
+
 def download(url: str, dest: Path, timeout: int = 120) -> None:
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 - URLs from config or checked domain
+    with urllib.request.urlopen(req, timeout=timeout) as r:
         data = r.read()
     if not data.startswith(b"%PDF"):
         raise ValueError(f"not a PDF: {url}")
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(data)
+
+
+def _entry(dest: Path, url: str, source: str) -> dict:
+    return {"status": "ok", "url": url, "source": source, "file": dest.name,
+            "retrieved": dt.date.today().isoformat(), "sha256": pdf.sha256(dest),
+            "pages": pdf.page_count(dest), "bytes": dest.stat().st_size}
 
 
 def acquire(cfg: CompanyConfig, years: list[int], data_dir: Path = Path("data"), llm=None,
@@ -84,6 +137,12 @@ def acquire(cfg: CompanyConfig, years: list[int], data_dir: Path = Path("data"),
         entry = manifest["years"].get(str(fy))
         if dest.exists() and entry and entry.get("sha256") == pdf.sha256(dest):
             continue
+        if dest.exists() and (not entry or entry.get("source") == "local" or entry.get("status") != "ok"):
+            if dest.read_bytes()[:4] != b"%PDF":
+                manifest["years"][str(fy)] = {"status": "missing", "reason": f"{dest.name} is not a PDF"}
+                continue
+            manifest["years"][str(fy)] = _entry(dest, url="local upload", source="local")
+            continue
         url, source = cfg.reports.get(fy), "config"
         if not url and llm is not None and cfg.domain:
             from .llm import find_report_url
@@ -95,16 +154,14 @@ def acquire(cfg: CompanyConfig, years: list[int], data_dir: Path = Path("data"),
         if source == "web_search" and not _on_domain(url, cfg.domain):
             manifest["years"][str(fy)] = {"status": "missing", "reason": f"found URL off domain: {url}"}
             continue
+        if source == "config" and _is_local(url):
+            source = "local"
         try:
-            download(url, dest)
+            fetch(url, dest)
         except Exception as e:  # noqa: BLE001 - record and continue with the other years
             manifest["years"][str(fy)] = {"status": "missing", "reason": f"download failed: {e}", "url": url}
             continue
-        manifest["years"][str(fy)] = {
-            "status": "ok", "url": url, "source": source, "file": dest.name,
-            "retrieved": dt.date.today().isoformat(), "sha256": pdf.sha256(dest),
-            "pages": pdf.page_count(dest), "bytes": dest.stat().st_size,
-        }
+        manifest["years"][str(fy)] = _entry(dest, url=url, source=source)
     ok = [y for y, e in manifest["years"].items() if e.get("status") == "ok" and int(y) in years]
     manifest["gaps"] = sorted(set(map(str, years)) - set(ok))
     folder.mkdir(parents=True, exist_ok=True)
