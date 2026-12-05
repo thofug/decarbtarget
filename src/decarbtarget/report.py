@@ -142,13 +142,14 @@ def ladder_md(c: Company, ladder: pd.DataFrame, rec: dict) -> str:
         out.append(f"Full cost limit spent on the cheapest measures: {rec['limit_abatement'] / 1e3:,.0f} kt abated in "
                    f"{rec['target_year']}, implied {rec['limit_temp']:.2f} °C.")
     out += ["", "| # | Family | Target | Rulebook | BY | TY | S1+2 target | S3 target | S3 cover | Gap S1+2 | Gap S3 | "
-            "Add. cost | Implied °C | Within limit |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+            "Add. cost | Implied °C | AR6 °C | Budget °C | Within limit |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for i, r in ladder.iterrows():
         s3t = None if r["s3_target"] is None or pd.isna(r["s3_target"]) else r["s3_target"]
         out.append(f"| {i + 1} | {r['family']} | {r['label']} | {r['rulebook']} | {r['base_year']} | {r['target_year']} | "
                    f"{_num(r['s12_target'])} | {_num(s3t)} | {r['s3_cover'] or '-'} | {_num(r['gap_s12'])} | "
-                   f"{_num(r['gap_s3'])} | {_eur(r['cost_eur'])} | {r['implied_temp']:.2f} | "
+                   f"{_num(r['gap_s3'])} | {_eur(r['cost_eur'])} | {r['implied_temp']:.2f} ({r['temp_basis']}) | "
+                   f"{r['temp_ar6']:.2f} | {r['temp_budget']:.2f} | "
                    f"{'yes' if r['within_limit'] else 'no'} |")
     out += ["", "Negative gaps mean the planning round already beats the target. Measures used by each rung:", ""]
     out += [f"- {i + 1}. {r['label']}: {r['measures']}" for i, r in ladder.iterrows() if r["measures"]]
@@ -159,7 +160,11 @@ def ladder_md(c: Company, ladder: pd.DataFrame, rec: dict) -> str:
     if ladder.attrs.get("dropped"):
         out += ["", "Alternatives at least as ambitious as the SBTi minimum (not used as fallbacks): "
                 + "; ".join(ladder.attrs["dropped"]) + "."]
-    out += ["", "Implied temperature: reduction vs 2019 over the covered scopes in the target year, interpolated "
-            "across IPCC AR6 categories (median peak warming). It puts SBTi and alternative targets on one scale; "
-            "it is not an SBTi or CDP rating.", ""]
+    out += ["", "Implied temperature (used for ranking): the sector benchmark reading where the case has one "
+            "(TPI-type intensity benchmarks, e.g. new-vehicle gCO2/km for automakers), otherwise the budget "
+            "reading. Budget reading: the rung's all-scope path 2026-2100 (SBTi rungs to net zero, others at "
+            "their own pace) against the company's IPCC AR6 budget share under "
+            f"{c.temperature_principle}. AR6 reading: reduction vs 2019 in the target year against AR6 category "
+            "medians; it compresses near 1.5 °C and is shown for comparison only. None of these is an SBTi or "
+            "CDP rating.", ""]
     return "\n".join(out)

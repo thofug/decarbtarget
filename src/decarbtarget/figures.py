@@ -187,19 +187,20 @@ def ladder_figure(ladder: pd.DataFrame, path: Path, rec: dict | None = None) -> 
     finite = ladder["cost_eur"].replace(np.inf, np.nan)
     top = max(np.nanmax(finite) if finite.notna().any() else 1.0, limit or 0) * 1.12 or 1.0
     k, unit = (1e9, "bn EUR") if top >= 2e9 else (1e6, "m EUR")
-    for fam, (colour, marker) in FAMILY.items():
+    placed: list = []                  # label anchors already drawn: stack labels of nearby points
+    span_t = max(np.ptp(ladder["implied_temp"].dropna()), 0.1)
+    for z, (fam, (colour, marker)) in enumerate(FAMILY.items()):
         d = ladder[ladder["family"] == fam]
         if d.empty:
             continue
         cost = d["cost_eur"].replace(np.inf, top) / k
-        ax.scatter(d["implied_temp"], cost, color=colour, marker=marker, s=34, zorder=3,
+        ax.scatter(d["implied_temp"], cost, color=colour, marker=marker, s=34, zorder=3.9 - 0.3 * z,
                    edgecolor="white", lw=0.5, label={"SBTi": "SBTi target", "Alternative": "alternative (non-SBTi)",
                                                      "Own": "own target"}[fam])
-        seen: dict = {}
         for (i, r), y in zip(d.iterrows(), cost):
-            key = (round(r["implied_temp"], 2), round(y, 1))
-            n = seen.get(key, 0)
-            seen[key] = n + 1
+            t = r["implied_temp"]
+            n = sum(abs(t - pt) < 0.03 * span_t and abs(y - py) < 0.04 * top / k for pt, py in placed)
+            placed.append((t, y))
             ax.annotate(str(i + 1), (r["implied_temp"], y), fontsize=6.5, color="#333333",
                         xytext=(4, 3 + 7 * n), textcoords="offset points")
     if rec and rec.get("pick") is not None:
@@ -213,7 +214,7 @@ def ladder_figure(ladder: pd.DataFrame, path: Path, rec: dict | None = None) -> 
     ax.set_ylim(bottom=0)
     _clean(ax, "Target ladder: ambition against additional cost (numbers = rows of the ladder table)",
            f"Additional cost to target year ({unit}, discounted)")
-    ax.set_xlabel("Implied peak warming (°C, AR6 categories)")
+    ax.set_xlabel("Implied temperature (°C; sector benchmark where available, else budget-based)")
     ax.legend(fontsize=7, loc="upper right", bbox_to_anchor=(1, 0.93))
     fig.tight_layout()
     _save(fig, path)

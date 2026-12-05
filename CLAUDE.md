@@ -20,8 +20,9 @@ No licence (all rights reserved): do not add a licence file or licence headers.
 0. `ladder.py` + `costs.py`: entry point. Assumptions incl. additional measures and a cost limit;
    SBTi rungs from highest ambition down, then non-SBTi fallbacks (AR6 C1-C5, budget pathways,
    EU CTB 7 % rate, sales-weighted national pledges), then the own target (plan + full limit);
-   recommend the first rung within the limit; implied AR6 temperature as common scale.
-   Measures may carry `side_effects`. Every run draws the MAC curve (`fig_mac.png`).
+   recommend the first rung within the limit. Three temperature readings per rung: sector
+   benchmark (primary where available, TPI autos), budget (primary otherwise), AR6 (comparison).
+   Measures may carry `side_effects` and cost `tiers`. Every run draws the MAC curve (`fig_mac.png`).
 1. `methods.py`: SBTi method selection. Rulebooks `v1.3.1` (CNZS V1.3.1 + NTC V5.3.1 + Method
    Appendix ACA, Eq. 1-10) and `v2.0` (CNZS V2.0, June 2026), switchable. FINZ held open
    (`finz_placeholder`).
@@ -56,7 +57,8 @@ pytest
 - SDA pathway values are placeholders; add official sector tool values where licence allows.
 - CDP-WWF V1.5 regression parameters; AR6 C4-C7 rows marked recalled.
 - Region data indicative; replace with GCB / UN WPP / IMF series.
-- Ladder: linear cost per measure; side effects only netted within the scope group; implied
-  temperature compresses near 1.5 °C; V2 rungs use ACA-type residuals even in SDA sectors.
-  Options per weakness in docs/method.md, section "Known weaknesses and options".
+- Ladder (decisions Dec 2026, docs/method.md "Known weaknesses and options"): cost tiers done,
+  robust LP held in reserve; side effects stay within the scope group; missing fallback price
+  only warns; V2 in SDA sectors waits for SBTi V2 sector pathways. Sector benchmarks only for
+  automotive so far; add more sectors to `data/sector_benchmarks.csv`.
 - Module 2 for SDA intensity targets; FINZ module; sipd adapter.

@@ -292,51 +292,67 @@ activity:
   2025:
     production: 2500000.0
     value_added_usd: 35000000000.0
+    ttw_gco2_km: 130.0
   2026:
     production: 2500000.0
     value_added_usd: 35000000000.0
+    ttw_gco2_km: 120.0
   2027:
     production: 2500000.0
     value_added_usd: 35000000000.0
+    ttw_gco2_km: 120.0
   2028:
     production: 2500000.0
     value_added_usd: 35000000000.0
+    ttw_gco2_km: 110.0
   2029:
     production: 2600000.0
     value_added_usd: 36000000000.0
+    ttw_gco2_km: 98.0
   2030:
     production: 2600000.0
     value_added_usd: 36000000000.0
+    ttw_gco2_km: 87.0
   2031:
     production: 2600000.0
     value_added_usd: 36000000000.0
+    ttw_gco2_km: 80.0
   2032:
     production: 2600000.0
     value_added_usd: 36000000000.0
+    ttw_gco2_km: 73.0
   2033:
     production: 2700000.0
     value_added_usd: 38000000000.0
+    ttw_gco2_km: 66.0
   2034:
     production: 2700000.0
     value_added_usd: 38000000000.0
+    ttw_gco2_km: 60.0
   2035:
     production: 2700000.0
     value_added_usd: 38000000000.0
+    ttw_gco2_km: 53.0
   2036:
     production: 2700000.0
     value_added_usd: 38000000000.0
+    ttw_gco2_km: 47.0
   2037:
     production: 2800000.0
     value_added_usd: 39000000000.0
+    ttw_gco2_km: 41.0
   2038:
     production: 2800000.0
     value_added_usd: 39000000000.0
+    ttw_gco2_km: 36.0
   2039:
     production: 2800000.0
     value_added_usd: 39000000000.0
+    ttw_gco2_km: 30.0
   2040:
     production: 2900000.0
     value_added_usd: 41000000000.0
+    ttw_gco2_km: 25.0
 events:
 - name: EU PHEV utility factor update (Euro 6e-bis)
   year: 2027
@@ -397,7 +413,11 @@ measures:
   start_year: 2028
   ramp_years: 4
   abatement_t: 1200000.0
-  cost_eur_per_t: 110.0
+  tiers:
+  - share: 0.5
+    cost_eur_per_t: 80.0
+  - share: 0.5
+    cost_eur_per_t: 140.0
   categories:
   - 1
 - name: 'Logistics: rail, e-trucks, HVO'
@@ -419,7 +439,11 @@ measures:
   start_year: 2028
   ramp_years: 3
   abatement_t: 6800000.0
-  cost_eur_per_t: 150.0
+  tiers:
+  - share: 0.5
+    cost_eur_per_t: 110.0
+  - share: 0.5
+    cost_eur_per_t: 190.0
   categories:
   - 11
   side_effects:
@@ -429,6 +453,10 @@ measures:
   start_year: 2028
   ramp_years: 3
   abatement_t: 2000000.0
-  cost_eur_per_t: 250.0
+  tiers:
+  - share: 0.5
+    cost_eur_per_t: 180.0
+  - share: 0.5
+    cost_eur_per_t: 320.0
   categories:
   - 11

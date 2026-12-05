@@ -108,6 +108,7 @@ class Company:
     discount_rate: float = 0.0
     fallback_cost_eur_per_t: float | None = None   # for gaps no listed measure closes
     sales_regions: dict = field(default_factory=dict)  # share of sales per region (national pledges)
+    temperature_principle: str = "grandfathering"      # allocation principle for budget temperatures
 
     # ------------------------------------------------------------------ series
     def emissions(self, apply_events: bool = True) -> pd.DataFrame:
@@ -189,12 +190,26 @@ def _columns(it: dict) -> list[str]:
 
 
 def _measures(items: list | None) -> list[Measure]:
-    return [Measure(name=it["name"], columns=_columns(it), start_year=int(it["start_year"]),
-                    abatement_t=float(it["abatement_t"]), cost_eur_per_t=float(it["cost_eur_per_t"]),
-                    ramp_years=int(it.get("ramp_years", 1)),
-                    side_effects={(f"s3_{int(k)}" if str(k).isdigit() else str(k)): float(v)
-                                  for k, v in (it.get("side_effects") or {}).items()})
-            for it in items or []]
+    """Read measures; a measure with ``tiers`` becomes one MAC entry per tier.
+
+    tiers: [{share: 0.5, cost_eur_per_t: 120}, {share: 0.5, cost_eur_per_t: 230}] splits the
+    abatement into blocks with rising cost (shares should sum to 1)."""
+    out = []
+    for it in items or []:
+        side = {(f"s3_{int(k)}" if str(k).isdigit() else str(k)): float(v)
+                for k, v in (it.get("side_effects") or {}).items()}
+        base = dict(columns=_columns(it), start_year=int(it["start_year"]),
+                    ramp_years=int(it.get("ramp_years", 1)), side_effects=side)
+        tiers = it.get("tiers")
+        if not tiers:
+            out.append(Measure(name=it["name"], abatement_t=float(it["abatement_t"]),
+                               cost_eur_per_t=float(it["cost_eur_per_t"]), **base))
+            continue
+        for k, t in enumerate(tiers, 1):
+            out.append(Measure(name=f"{it['name']} (tier {k})",
+                               abatement_t=float(it["abatement_t"]) * float(t["share"]),
+                               cost_eur_per_t=float(t["cost_eur_per_t"]), **base))
+    return out
 
 
 def _events(items: list | None) -> list[Event]:
@@ -246,6 +261,7 @@ def company_from_dict(d: dict) -> Company:
         value_added_column=c.get("value_added_column", "value_added_usd"),
         measures=_measures(d.get("measures")),
         sales_regions={str(k): float(v) for k, v in (c.get("sales_regions") or {}).items()},
+        temperature_principle=c.get("temperature_principle", "grandfathering"),
         max_additional_cost_eur=(float(d["cost"]["max_additional_eur"])
                                  if d.get("cost", {}).get("max_additional_eur") is not None else None),
         discount_rate=float(d.get("cost", {}).get("discount_rate", 0.0)),

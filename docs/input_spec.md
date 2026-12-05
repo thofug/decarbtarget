@@ -60,11 +60,30 @@ measures:                       # additional measures beyond the planning round 
     side_effects: {1: 0.14}     # optional: t added (+) or removed (-) per t abated, by column
                                 # (scope 3 category number or s1/s2); e.g. a BEV ramp adds battery
                                 # emissions in category 1
+  - name: Low-carbon steel      # cost tiers instead of cost_eur_per_t: rising marginal cost
+    scope: s3
+    categories: [1]
+    start_year: 2028
+    abatement_t: 900000
+    tiers:                      # shares of abatement_t at their own price; shares sum to 1
+      - {share: 0.5, cost_eur_per_t: 80}
+      - {share: 0.5, cost_eur_per_t: 140}
 ```
+
+A measure with `tiers` becomes one merit-order entry per tier ("name (tier k)"), so the cheap
+part of a lever enters early and the expensive part late.
 
 Optional under `company`: `sales_regions: {EU27: 0.41, USA: 0.17, China: 0.25, World: 0.17}`
 (sales shares for the national-pledges rung; keys from `data/ndc_pathways.csv`, others count as
 World; default: the company's `region`).
+
+Optional under `company`: `temperature_principle: grandfathering` (allocation principle for the
+budget temperature reading of each rung; any principle from Module 3).
+
+Optional under `activity` per year: an intensity column that matches a sector benchmark in
+`data/sector_benchmarks.csv`, e.g. `ttw_gco2_km` (new-vehicle tank-to-wheel gCO2/km, WLTP) for
+automakers. If present, the ladder ranks rungs by the sector reading; otherwise by the budget
+reading.
 
 Rules:
 

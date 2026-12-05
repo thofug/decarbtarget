@@ -31,6 +31,24 @@ abatement and cost, and a maximum additional cost. The tool then walks down a la
    ambition, whose cost stays within the limit; the own target comes last. If the pick is not
    an SBTi rung, the report says so and states that the target is not SBTi-validatable.
 
+**Rung definitions.** The SBTi rungs carry the rulebook and the ambition in their label:
+
+| Label | Rulebook | Near-term target | Net-zero year | Why it is a rung |
+|---|---|---|---|---|
+| SBTi V1.3.1: 1.5 °C all scopes, net zero 2040 | Corporate Net-Zero Standard V1.3.1 with the Near-Term Criteria V5.3.1, open for submissions to the end of 2027 | S1+2 and S3 on the 1.5 °C absolute contraction pathway (ACA). The dynamic ACA of the Method Appendix (Eq. 1 to 10) steepens the path when the company commits to an earlier net-zero year | 2040 | The most ambitious V1 target: 1.5 °C on every scope plus an early net-zero date |
+| SBTi V1.3.1: 1.5 °C all scopes, net zero 2050 | as above | as above, with the flatter ACA that net zero 2050 implies | 2050 | 1.5 °C on every scope, latest allowed net-zero date |
+| SBTi V1.3.1 minimum: S1+2 1.5 °C, S3 well-below 2 °C | as above | S1+2 at 1.5 °C (at least 4.2 % per year linear), S3 at well-below 2 °C (at least 2.5 % per year) where S3 is 40 % or more of the total; 67 % S3 coverage | 2050 | The least ambitious target SBTi validates under V1 |
+| SBTi V1.3.1: 1.5 °C, sector pathway (SDA, mandatory) | as above | S1+2 from the sector intensity pathway times forecast activity | 2050 | Replaces the ACA rung in sectors where SBTi mandates the SDA |
+| SBTi V2.0: net zero 2040 | Corporate Net-Zero Standard V2.0 (June 2026), for new submissions from 2027/28 | base year = most recent year, target year = base year + 5; each scope falls on a straight line from the base year to the residual level in the net-zero year; category A companies cover every S3 category of 5 % or more | 2040 | The most ambitious V2 target |
+| SBTi V2.0 minimum: net zero 2050 | as above | as above, with the line to the residual in 2050 | 2050 | The least ambitious target SBTi validates under V2 |
+
+"Minimum" therefore means the floor of the rulebook: the target SBTi still validates, not a
+weaker standard. V1 and V2 differ mainly in how they draw the line: V1 uses fixed annual rates
+from a chosen base year, V2 draws a straight line from the latest year to a residual in the
+net-zero year, so an earlier net-zero year makes every five-year target steeper. Under V2 the
+residual levels per scope are not yet final (sector pathways due Q4 2026); the tool uses 10 %
+of the base year (ASSUMPTION).
+
 The report also shows two reference points: the implied temperature of the planning round
 without additional measures, and the temperature reached if the whole budget goes to the
 cheapest measures regardless of any target.
@@ -59,12 +77,31 @@ Side effects that fall into the other scope group are not charged there (ASSUMPT
 budget question in a planning round is "how much do we spend until the target is due",
 not the cost in a single year.
 
-**Common scale.** Each rung carries an implied temperature: the reduction vs 2019 over the
-covered scopes in the target year, interpolated across AR6 categories C1 to C8 (median peak
-warming). This lets SBTi and alternative targets sit on one axis. It is a ranking aid, not
-an SBTi or CDP rating, and it compresses near 1.5 °C because the AR6 categories differ little
-in 2030. Rungs with different target years or scope 3 boundaries compare only roughly.
+**Common scale.** Each rung carries three temperature readings, so SBTi and alternative
+targets sit on one axis:
 
+- **Sector reading (primary where available).** The company's activity intensity in the target
+  year against sector benchmarks, interpolated between the benchmark temperatures. For
+  automakers: new-vehicle tank-to-wheel gCO2/km (WLTP) against the TPI benchmarks (1.5 °C,
+  below 2 °C, national pledges), mapped to 1.5, 1.7 and 2.4 °C (`data/sector_benchmarks.csv`).
+  The plan intensity is scaled by the cut each rung demands on the use phase. Why primary: it
+  is the reading investors already use for the sector (TPI, Climate Action 100+), it compares
+  like with like, and it does not depend on an allocation principle.
+- **Budget reading (primary otherwise).** The rung's all-scope path from 2026 to 2100 against
+  the company's share of the IPCC AR6 budget under `temperature_principle` (default
+  grandfathering). SBTi rungs run on to a 10 % residual in their net-zero year; alternatives
+  continue at their own slope down to the residual. The tool solves for the warming level whose
+  company budget equals the path's cumulative emissions. Why: it counts every tonne, so it
+  compares targets with different target years and net-zero dates. It depends on the allocation
+  principle and on the tail assumption, which is why it is not primary where a sector benchmark
+  exists.
+- **AR6 reading (shown for comparison).** The reduction vs 2019 in the target year against the
+  AR6 category medians C1 to C8. It compresses near 1.5 °C, because C1 to C3 differ little in
+  2030, so the report shows it but does not rank by it.
+
+The report shows all three readings, because they can disagree: a carbon budget rung at
+2.0 °C can read 1.7 °C on the AR6 scale, and a rung that never reaches net zero reads warmer on
+the budget scale than its label. None of the readings is an SBTi or CDP rating.
 
 **MAC curve.** Every run draws the marginal abatement cost curve of the additional measures in
 the target year (`fig_mac.png`, `mac.csv`). Bar width is net abatement in the target year,
@@ -121,31 +158,31 @@ plan, not by its label. A fallback target should therefore name its reference pa
 the measures behind it, and state its implied temperature. The report does all three.
 ## Known weaknesses and options
 
-Each weakness lists the options. The tool implements the first option today unless marked.
+Each weakness lists the options and the decision taken (December 2026).
 
-1. **Implied temperature compresses near 1.5 °C and mixes target years.** AR6 categories C1 to
-   C3 differ little in 2030, and a 2032 target is read against 2032 medians.
-   (a) Keep the single-year AR6 reading and treat differences below 0.05 °C as ties.
-   (b) Extend each rung to net zero (target path, then linear to the residual in the net-zero
-   year) and solve the budget temperature with Module 4. Comparable across target years, but the
-   result depends on the allocation principle.
-   (c) Use sector intensity benchmarks (TPI or IEA) instead of global medians. Most precise for
-   heavy sectors and autos; needs licensed or scraped benchmark data.
-2. **Costs scale linearly per measure.** (a) Linear with side effects (implemented).
-   (b) Cost tiers per measure (first 50 % at one price, the rest at a higher one): a small input
-   change, captures rising marginal cost. (c) The robust LP from `sipd.optimise` over deployment
-   per year and scenarios: best answer, heavy data need.
+1. **Implied temperature compresses near 1.5 °C and mixes target years.** (a) Single-year AR6
+   reading. (b) Budget reading over the rung's full path to net zero. (c) Sector intensity
+   benchmarks. **Decision: (c) where the sector has benchmarks, otherwise (b); (a) is shown for
+   comparison.** Implemented for automotive (TPI). Other sectors fall back to (b) until their
+   benchmarks are added to `data/sector_benchmarks.csv`.
+2. **Costs scale linearly per measure.** (a) Linear with side effects. (b) Cost tiers per
+   measure (`tiers`: shares of the abatement at rising prices). (c) The robust LP from
+   `sipd.optimise` over deployment per year and scenarios. **Decision: (b) implemented; (c) held
+   in reserve.** Why (b): a small input change that captures rising marginal cost and keeps the
+   merit order readable. Why (c) waits: it needs ramp limits, lock-in and scenarios per measure,
+   which a first planning round rarely has. Switch to (c) once those inputs exist or when the
+   tiers start to drive the recommendation on their own.
 3. **Side effects only within the scope group.** (a) Current behaviour. (b) Charge cross-group
-   side effects to the other group's gap: correct, needs a joint solve of S1+2 and S3 (small LP).
-4. **Gaps without a fallback price count as not closable.** (a) Warn in the report
-   (implemented). (b) Default the fallback to the company's internal carbon price or the EU ETS
-   forward price.
-5. **Budget pathways and AR6 categories disagree** (a 2.0 °C budget rung can read as 1.7 °C on
-   the AR6 scale). (a) Show the AR6 reading only (current). (b) Show both readings per rung.
-   (c) Rank budget rungs by their own temperature.
-6. **V2 rungs use linear-to-residual pathways in SDA sectors.** (a) Current placeholder.
-   (b) Switch to the SBTi V2 sector pathways when published (due Q4 2026). (c) Use IEA NZE
-   sector pathways where the licence allows.
+   side effects to the other group's gap with a joint solve. **Decision: keep (a).** The
+   material side effects (BEV battery) stay within scope 3.
+4. **Gaps without a fallback price count as not closable.** (a) Warn in the report. (b) Default
+   to the internal carbon price or the EU ETS forward price. **Decision: (a), implemented.**
+5. **Budget pathways and AR6 categories disagree.** (a) AR6 only. (b) Show both readings per
+   rung. (c) Rank budget rungs by their own temperature. **Decision: (b), implemented** (columns
+   "AR6 °C" and "Budget °C" beside the primary reading).
+6. **V2 rungs use linear-to-residual pathways in SDA sectors.** (a) Placeholder. (b) SBTi V2
+   sector pathways once published (due Q4 2026). (c) IEA NZE sector pathways where the licence
+   allows. **Decision: keep (a) until the SBTi V2 sector pathways are out, then switch to (b).**
 
 ## Module 1: SBTi method selection
 
@@ -356,6 +393,8 @@ steep looks better on pathways than on budgets. The report gives the range and m
 - van den Berg, N. J. et al. (2020): Implications of various effort-sharing approaches for national carbon budgets. Climatic Change 162, 1805-1822.
 - Baer, P. et al. (2008): The Greenhouse Development Rights Framework.
 - European Commission (2020): Delegated Regulation (EU) 2020/1818 on minimum standards for EU Climate Transition and Paris-aligned Benchmarks.
+- TPI Centre (2023): Carbon Performance assessment of automobile manufacturers, methodology note v6.0, Table 1.
+- UNEP (2025): Emissions Gap Report 2025 (warming under full NDC implementation).
 - TPI Centre (2025): State of the Corporate Transition 2025; Carbon Performance methodology (benchmarks 1.5 °C, Below 2 °C, National Pledges).
 - NBIM (2025): Climate change expectations of companies; response to the DESNZ consultation on transition plan requirements (16 Sept 2025).
 - IIGCC / PAII (2024): Net Zero Investment Framework 2.0; CFA Institute (2025): Aligning Investments with the Paris Agreement.

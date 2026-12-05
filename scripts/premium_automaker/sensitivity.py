@@ -26,7 +26,9 @@ LIMITS = [0.0, 0.05e9, 0.2e9, 0.5e9, 1.0e9, 1.5e9, 2.0e9, 6.0e9, 12e9]
 
 
 def short(label: str) -> str:
-    return (label.replace("SBTi ", "").replace(" all scopes", "").replace("(scope 3 well-below 2 °C)", "(S3 WB2C)")
+    return (label.replace("SBTi ", "").replace(": 1.5 °C all scopes, net zero", " NZ")
+            .replace(" minimum: S1+2 1.5 °C, S3 well-below 2 °C", " minimum")
+            .replace("V2.0: net zero", "V2.0 NZ").replace("V2.0 minimum: net zero 2050", "V2.0 minimum (NZ 2050)")
             .replace("Own target: planning round + full cost limit", "own target"))
 
 

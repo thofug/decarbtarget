@@ -96,3 +96,25 @@ def test_mac_table_sorted(c):
     rows = mac_table(c, 2030)
     costs = [r["cost_eur_per_net_t"] for r in rows]
     assert costs == sorted(costs)
+
+
+def test_tiers_expand_into_merit_order():
+    from decarbtarget.inputs import _measures
+    ms = _measures([{"name": "m", "scope": "s1", "start_year": 2027, "abatement_t": 100.0,
+                     "tiers": [{"share": 0.4, "cost_eur_per_t": 10}, {"share": 0.6, "cost_eur_per_t": 30}]}])
+    assert [m.abatement_t for m in ms] == [40.0, 60.0]
+    assert [m.cost_eur_per_t for m in ms] == [10.0, 30.0]
+
+
+def test_temperature_readings_automaker():
+    c = load_company("examples/premium_automaker.yaml")
+    lad = build_ladder(c)
+    assert (lad["temp_basis"] == "sector").all()
+    assert lad[["temp_ar6", "temp_budget"]].notna().all().all()
+    s = lad[lad["family"] == "SBTi"]
+    assert s["implied_temp"].is_monotonic_increasing
+
+
+def test_budget_reading_without_benchmark(c):
+    lad = build_ladder(c)
+    assert (lad["temp_basis"] == "budget").all()

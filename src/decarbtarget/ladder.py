@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 
 from . import data_lib
-from .alignment import ar6_category_reduction, ar6_temperature
+from .alignment import ar6_category_reduction, ar6_temperature  # noqa: F401
 from .budgets import allocate
 from .costs import close_gap, max_abatement
 from .inputs import Company
@@ -46,6 +46,7 @@ class Rung:
     s3_target: float | None
     s3_cover: list[str]
     note: str = ""
+    nzy: int | None = None      # net-zero year behind the rung (None = company net-zero year)
 
 
 def _ref_year(c: Company) -> int:
@@ -78,9 +79,10 @@ def _sbti_rungs(c: Company) -> list[Rung]:
             cover = _s3_cover_v131(e, by, mry, ty, rb["scope3"]["near_term_coverage"], cats) if s3_req else []
             a = rb["aca"]
             sda = _sda_s12(c, by, ty) if c.sector_info().get("sda_mandatory") else None
-            for label, nzy, s3key in (("SBTi 1.5 °C all scopes, net zero 2040", 2040, "scope3_15c"),
-                                      ("SBTi 1.5 °C all scopes, net zero 2050", 2050, "scope3_15c"),
-                                      ("SBTi minimum (scope 3 well-below 2 °C)", 2050, "scope3_wb2c")):
+            for label, nzy, s3key in (("SBTi V1.3.1: 1.5 °C all scopes, net zero 2040", 2040, "scope3_15c"),
+                                      ("SBTi V1.3.1: 1.5 °C all scopes, net zero 2050", 2050, "scope3_15c"),
+                                      ("SBTi V1.3.1 minimum: S1+2 1.5 °C, S3 well-below 2 °C", 2050,
+                                       "scope3_wb2c")):
                 t12 = aca_v131_s12(e.loc[by, "s1"], e.loc[by, "s2"], e.loc[mry, "s1"], e.loc[mry, "s2"],
                                    by, mry, ty, a["scope1"], a["scope2"], nzy)
                 t3 = None
@@ -89,13 +91,13 @@ def _sbti_rungs(c: Company) -> list[Rung]:
                     t3 = aca_v131(float(e.loc[by, cover].sum()), float(e.loc[mry, cover].sum()), by, mry, ty,
                                   p["nza"], p["nzy"], p["larr_min"], nzy).e_target
                 if sda is not None:
-                    out.append(Rung("SBTi", "SBTi 1.5 °C, sector pathway (SDA, mandatory)", rid, by, ty, sda,
-                                    t3, cover, note="S1+2 from SDA intensity (indicative pathway, ASSUMPTION) "
-                                                    "x forecast activity"))
+                    out.append(Rung("SBTi", "SBTi V1.3.1: 1.5 °C, sector pathway (SDA, mandatory)", rid, by, ty,
+                                    sda, t3, cover, note="S1+2 from SDA intensity (indicative pathway, "
+                                                         "ASSUMPTION) x forecast activity", nzy=nzy))
                     if not cover:
                         break
                 else:
-                    out.append(Rung("SBTi", label, rid, by, ty, t12.e_target, t3, cover))
+                    out.append(Rung("SBTi", label, rid, by, ty, t12.e_target, t3, cover, nzy=nzy))
         else:
             cat, _ = company_category_v2(c)
             cover = []
@@ -104,13 +106,13 @@ def _sbti_rungs(c: Company) -> list[Rung]:
                 cover = s3_significant({x: e.loc[mry, x] / tot3 for x in cats},
                                        rb["coverage"]["scope3_significant_category"])
             lr = rb["linear_residual"]
-            for label, nzy in (("SBTi V2, net zero 2040", 2040), ("SBTi V2 minimum, net zero 2050", 2050)):
+            for label, nzy in (("SBTi V2.0: net zero 2040", 2040), ("SBTi V2.0 minimum: net zero 2050", 2050)):
                 t12 = sum(linear_residual(e.loc[by, col], by, ty, **lr[sc], company_nzy=nzy).e_target
                           for col, sc in (("s1", "scope1"), ("s2", "scope2")))
                 t3 = (linear_residual(float(e.loc[by, cover].sum()), by, ty, **lr["scope3"],
                                       company_nzy=nzy).e_target if cover else None)
                 out.append(Rung("SBTi", label, rid, by, ty, t12, t3, cover,
-                                note=f"Category {cat}"))
+                                note=f"Category {cat}", nzy=nzy))
     return out
 
 
@@ -195,13 +197,128 @@ def _own_rung(c: Company, ty: int) -> Rung | None:
                      "a third-party pathway)")
 
 
-def _implied_temperature(c: Company, r: Rung) -> float:
+def _temp_ar6(c: Company, r: Rung) -> float:
+    """AR6 reading: reduction vs 2019 over the covered scopes in the target year."""
     e = c.emissions()
     ref = _ref_year(c)
     cols = ["s1", "s2"] + list(r.s3_cover if r.s3_target is not None else [])
     ref_e = float(e.loc[ref, cols].sum())
     tgt = r.s12_target + (r.s3_target or 0.0)
     return ar6_temperature(1 - tgt / ref_e, r.target_year) if ref_e else np.nan
+
+
+RESIDUAL = 0.10   # residual share in the net-zero year, then neutralised (SBTi long-term 90 %)
+
+
+def rung_path(c: Company, r: Rung, start: int = 2026, end: int = 2100) -> pd.Series:
+    """All-scope emissions path implied by a rung, from ``start`` to ``end``.
+
+    Covered groups run linearly from the last actual year to the target, uncovered scope 3
+    categories follow the planning round to the target year. After the target year:
+    SBTi rungs (net-zero commitment) run linearly to 10 % of the last actual value in the
+    net-zero year and are zero afterwards (residual neutralised); all other rungs continue the
+    pace of their own target path (never rising) down to that 10 % residual, which stays.
+    ASSUMPTION: linear segments."""
+    e = c.emissions()
+    cats = c.s3_cols_present()
+    last, ty = c.last_actual_year, r.target_year
+    nzy = max(r.nzy or c.net_zero_year, ty + 1)
+    cover = list(r.s3_cover) if r.s3_target is not None else []
+    groups = [(["s1", "s2"], r.s12_target)]
+    if cover:
+        groups.append((cover, r.s3_target))
+    rest = [x for x in cats if x not in cover]
+    years = np.arange(start, end + 1)
+    total = np.zeros(len(years))
+    for cols, tgt in groups + ([(rest, None)] if rest else []):
+        a = float(e.loc[last, cols].sum())
+        v_ty = float(e.loc[ty, cols].sum()) if tgt is None else float(tgt)
+        resid = RESIDUAL * a
+        pre = a + (v_ty - a) * (years - last) / max(1, ty - last)
+        if r.family == "SBTi":
+            post = np.where(years <= nzy, v_ty + (resid - v_ty) * (years - ty) / (nzy - ty), 0.0)
+        else:
+            slope = min(0.0, (v_ty - a) / max(1, ty - last))
+            post = np.maximum(v_ty + slope * (years - ty), min(resid, v_ty))
+        y = np.where(years <= ty, pre, post)
+        if tgt is None:   # planning round up to the target year
+            fc = e[cols].sum(axis=1)
+            y = np.where(years <= ty, fc.reindex(years).interpolate().ffill().to_numpy(), y)
+        total += np.clip(y, 0, None)
+    return pd.Series(total, index=years)
+
+
+_BUDGET_CURVES: dict = {}
+
+
+def _budget_curve(c: Company) -> tuple[np.ndarray, np.ndarray]:
+    """Company budget (all scopes, IPCC AR6, 50 %) on a temperature grid, computed once per case."""
+    key = (id(c), c.temperature_principle)
+    if key not in _BUDGET_CURVES:
+        grid = np.round(np.arange(1.2, 4.01, 0.05), 2)
+        b = []
+        for t in grid:
+            try:
+                b.append(allocate(c, c.temperature_principle, temperature=float(t), scopes="s123").budget_t)
+            except ValueError:
+                b.append(np.nan)
+        _BUDGET_CURVES[key] = (grid, np.maximum.accumulate(np.nan_to_num(np.array(b), nan=0.0)))
+    return _BUDGET_CURVES[key]
+
+
+def _temp_budget(c: Company, r: Rung) -> float:
+    """Budget reading: cumulative rung path 2026-2100 against the company's AR6 budget share
+    under ``company.temperature_principle`` (default grandfathering)."""
+    grid, b = _budget_curve(c)
+    cum = float(rung_path(c, r).sum())
+    if cum <= b[0]:
+        return float(grid[0])
+    if cum >= b[-1]:
+        return float(grid[-1])
+    return float(np.interp(cum, b, grid))
+
+
+def _benchmark(c: Company) -> pd.DataFrame | None:
+    t = data_lib.table("sector_benchmarks.csv")
+    t = t[t["sector"] == c.sector]
+    if t.empty or t["activity"].iloc[0] not in c.activity.columns:
+        return None
+    return t
+
+
+def _temp_sector(c: Company, r: Rung) -> float:
+    """Sector reading (TPI-type): plan intensity in the target year, scaled by the rung's scope 3
+    target over the planning round on its boundary (the target's slack or cut is assumed to fall
+    on use-phase intensity in proportion, ASSUMPTION), interpolated between the benchmarks."""
+    t = _benchmark(c)
+    if t is None:
+        return np.nan
+    ty = r.target_year
+    act = c.activity[t["activity"].iloc[0]]
+    plan_i = float(act.reindex(range(int(act.index.min()), int(act.index.max()) + 1)).interpolate().get(ty, act.iloc[-1]))
+    ratio = 1.0
+    if r.s3_target is not None and "s3_11" in r.s3_cover:
+        f = float(c.emissions().loc[ty, r.s3_cover].sum())
+        ratio = r.s3_target / f if f else 1.0
+    i = plan_i * ratio
+    yrs = [int(x) for x in t.columns if str(x).isdigit()]
+    bench = sorted(((float(np.interp(ty, yrs, row[[str(y) for y in yrs]].astype(float))), float(row["temperature"]))
+                    for _, row in t.iterrows()))
+    xs, ts = [b[0] for b in bench], [b[1] for b in bench]
+    if i <= xs[0]:
+        return ts[0]
+    if i >= xs[-1]:   # extrapolate beyond the least ambitious benchmark at the last slope, cap 4 C
+        k = (ts[-1] - ts[-2]) / (xs[-1] - xs[-2]) if xs[-1] > xs[-2] else 0.0
+        return float(min(4.0, ts[-1] + k * (i - xs[-1])))
+    return float(np.interp(i, xs, ts))
+
+
+def temperatures(c: Company, r: Rung) -> dict:
+    """Implied temperature of a rung: sector benchmark where the case has one, else budget-based;
+    the AR6 and budget readings are always reported alongside."""
+    ts, tb, ta = _temp_sector(c, r), _temp_budget(c, r), _temp_ar6(c, r)
+    main, basis = (ts, "sector") if np.isfinite(ts) else (tb, "budget")
+    return {"implied_temp": main, "temp_basis": basis, "temp_sector": ts, "temp_budget": tb, "temp_ar6": ta}
 
 
 def build_ladder(c: Company) -> pd.DataFrame:
@@ -220,7 +337,7 @@ def build_ladder(c: Company) -> pd.DataFrame:
             "target_year": r.target_year, "s12_target": r.s12_target, "s3_target": r.s3_target,
             "s3_cover": ",".join(x.replace("s3_", "") for x in r.s3_cover) if r.s3_target is not None else "",
             "gap_s12": g12.gap_t, "gap_s3": g3.gap_t if g3 else np.nan, "cost_eur": cost,
-            "implied_temp": _implied_temperature(c, r), "measures": "; ".join(used), "note": r.note,
+            **temperatures(c, r), "measures": "; ".join(used), "note": r.note,
         })
     df = pd.DataFrame(rows)
     # identical SBTi targets (e.g. SDA replaces ACA for every V1.3.1 ambition level): keep one row
@@ -254,16 +371,15 @@ def recommend(c: Company, ladder: pd.DataFrame) -> dict:
     redirected = pick is not None and pick["family"] != "SBTi"
     # plan only and full budget, on the S1+2 + all S3 boundary at the alternative target year
     ty = int(ladder["target_year"].iloc[-1])
-    cols = ["s1", "s2"] + c.s3_cols_present()
+    cats = c.s3_cols_present()
     e = c.emissions()
-    ref = _ref_year(c)
-    f_ty = float(e.loc[ty, cols].sum())
-    ref_e = float(e.loc[ref, cols].sum())
+    f12, f3 = float(e.loc[ty, ["s1", "s2"]].sum()), float(e.loc[ty, cats].sum())
+    plan = Rung("Own", "planning round", "plan", c.last_actual_year, ty, f12, f3 if cats else None, cats)
     out = {"pick": pick, "redirected": redirected, "sbti_reachable": not first_sbti[first_sbti["within_limit"]].empty,
-           "plan_temp": ar6_temperature(1 - f_ty / ref_e, ty), "target_year": ty}
+           "plan_temp": temperatures(c, plan)["implied_temp"], "target_year": ty}
     if c.max_additional_cost_eur is not None:
-        ab, spent = max_abatement(c, cols, ty, c.max_additional_cost_eur)
-        ab = min(ab, f_ty)
-        out.update(limit_temp=ar6_temperature(1 - (f_ty - ab) / ref_e, ty), limit_abatement=ab,
-                   limit_spent=spent)
+        own = ladder[ladder["family"] == "Own"]
+        ab, spent = max_abatement(c, ["s1", "s2"] + cats, ty, c.max_additional_cost_eur)
+        out.update(limit_temp=float(own["implied_temp"].iloc[0]) if not own.empty else np.nan,
+                   limit_abatement=min(ab, f12 + f3), limit_spent=spent)
     return out

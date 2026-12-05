@@ -60,6 +60,7 @@ GRID_2025, GRID_DECLINE = 384.0, 0.025               # g/kWh sales-weighted; ASS
 KWH_PER_KM = 0.18                                    # incl. charging losses; ASSUMPTION
 ICE_IMPROVE = 0.015                                  # per year; ASSUMPTION
 PHEV_FACTOR = 0.55                                   # PHEV WTW relative to ICE before 2027; ASSUMPTION
+WTT_SHARE = 0.20                                     # well-to-tank share of ICE WTW; ASSUMPTION (JEC-type)
 SC_ICE_DECLINE = 0.03                                # supply chain per vehicle, planned programme; ASSUMPTION
 BEV_SC_PREMIUM = {2025: 1.45, 2030: 1.25, 2040: 1.15}  # BEV vs ICE supply chain; ASSUMPTION
 
@@ -113,22 +114,31 @@ def build() -> dict:
     deliveries.update({2019: 2.5e6, 2020: 2.3e6, 2021: 2.5e6, 2022: 2.4e6, 2023: 2.6e6, 2024: 2.5e6, 2025: 2.5e6})
     activity = {y: {"production": deliveries[y], "value_added_usd": r2(3.5e10 * deliveries[y] / 2.5e6)}
                 for y in sorted(deliveries)}
+    # new-fleet tank-to-wheel intensity (gCO2/km, WLTP basis) for the TPI-type sector reading
+    for y in range(2025, 2041):
+        b, p, i = mix(y)
+        ice_ttw = ICE_G_2025 * (1 - WTT_SHARE) * (1 - ICE_IMPROVE) ** (y - 2025)
+        activity[y]["ttw_gco2_km"] = r2(ice_ttw * (i + p * PHEV_FACTOR))
     measures = [
-        # name, columns, start, ramp, abatement t/yr at full effect, EUR/t, side effects   (all ASSUMPTION)
+        # name, scope, cats, start, ramp, abatement t/yr at full effect, EUR/t or tiers, side effects (ASSUMPTION)
         ("Plants: on-site PV and PPAs, remaining sites", "s2", None, 2027, 2, 0.05e6, 10, None),
         ("Supplier renewable electricity, n-tier extension", "s3", [1], 2027, 3, 2.0e6, 15, None),
         ("Battery cells: renewable power and recycled content", "s3", [1], 2027, 3, 1.8e6, 35, None),
         ("Secondary and low-carbon aluminium", "s3", [1], 2027, 4, 1.5e6, 40, None),
-        ("Low-carbon steel beyond current contracts", "s3", [1], 2028, 4, 1.2e6, 110, None),
+        ("Low-carbon steel beyond current contracts", "s3", [1], 2028, 4, 1.2e6, [(0.5, 80), (0.5, 140)], None),
         ("Logistics: rail, e-trucks, HVO", "s3", [4], 2027, 4, 0.6e6, 120, None),
         ("Plants: heat electrification and geothermal", "s1", None, 2028, 4, 0.25e6, 130, None),
-        ("BEV share 10 pp above plan (pricing, incentives)", "s3", [11], 2028, 3, 6.8e6, 150, {1: 0.14}),
-        ("ICE efficiency: 48 V and full hybrids", "s3", [11], 2028, 3, 2.0e6, 250, None),
+        ("BEV share 10 pp above plan (pricing, incentives)", "s3", [11], 2028, 3, 6.8e6, [(0.5, 110), (0.5, 190)],
+         {1: 0.14}),
+        ("ICE efficiency: 48 V and full hybrids", "s3", [11], 2028, 3, 2.0e6, [(0.5, 180), (0.5, 320)], None),
     ]
     mlist = []
     for name, scope, cats, start, ramp, ab, cost, side in measures:
-        m = {"name": name, "scope": scope, "start_year": start, "ramp_years": ramp,
-             "abatement_t": r2(ab), "cost_eur_per_t": float(cost)}
+        m = {"name": name, "scope": scope, "start_year": start, "ramp_years": ramp, "abatement_t": r2(ab)}
+        if isinstance(cost, list):    # cost tiers: (share of abatement, EUR/t), rising marginal cost
+            m["tiers"] = [{"share": sh, "cost_eur_per_t": float(ct)} for sh, ct in cost]
+        else:
+            m["cost_eur_per_t"] = float(cost)
         if cats:
             m["categories"] = cats
         if side:

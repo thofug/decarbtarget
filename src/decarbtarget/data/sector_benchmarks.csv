@@ -1,0 +1,12 @@
+# Sector intensity benchmarks for the implied temperature of ladder rungs (option c).
+# automotive: TPI Centre (2023) Carbon Performance assessment of automobile manufacturers,
+#   methodology note v6.0, Table 1: new light-duty vehicles, tank-to-wheel, WLTP, gCO2/km
+#   (read from the published note, Dec 2026). Based on IEA MoMo scenarios.
+# temperature: warming level we assign to each benchmark (ASSUMPTION, VERIFY):
+#   1.5 Degrees -> 1.5; Below 2 Degrees -> 1.7 (IEA below-2 scenarios peak about 1.65-1.75 C);
+#   National Pledges -> 2.4 (UNEP Emissions Gap Report 2025: full NDC implementation 2.3-2.5 C).
+# activity: activity column in the case file holding the company's plan intensity in the same metric.
+sector,benchmark,temperature,activity,unit,2020,2025,2030,2035,2040,2045,2050
+automotive,1.5 Degrees,1.5,ttw_gco2_km,gCO2/km TTW WLTP,163.80,101.46,55.16,4.62,3.26,1.90,0.54
+automotive,Below 2 Degrees,1.7,ttw_gco2_km,gCO2/km TTW WLTP,163.80,114.12,85.99,69.08,53.25,38.50,24.83
+automotive,National Pledges,2.4,ttw_gco2_km,gCO2/km TTW WLTP,163.80,126.40,110.09,95.55,88.44,82.26,77.93

@@ -54,11 +54,19 @@ where available):
 | M2 | Supplier renewable electricity, n-tier extension | S3 cat 1 | 2027, 3 y | 2.0 Mt | 15 | company: about half of the supply chain target needs green power |
 | M3 | Battery cells: renewable power and recycled content | S3 cat 1 | 2027, 3 y | 1.8 Mt | 35 | next-generation cells about -28 % CO2e per Wh |
 | M4 | Secondary and low-carbon aluminium | S3 cat 1 | 2027, 4 y | 1.5 Mt | 40 | up to -80 % CO2e per t aluminium |
-| M5 | Low-carbon steel beyond current contracts | S3 cat 1 | 2028, 4 y | 0.9 Mt | 110 | up to -70 % per t steel; premium 100 to 250 EUR per t steel |
+| M5 | Low-carbon steel beyond current contracts, two tiers | S3 cat 1 | 2028, 4 y | 0.45 + 0.45 Mt | 80, then 140 | up to -70 % per t steel; premium 100 to 250 EUR per t steel |
 | M6 | Logistics: rail, e-trucks, HVO | S3 cat 4 | 2027, 4 y | 0.6 Mt | 120 | HVO and e-truck premiums |
 | M7 | Plants: heat electrification and geothermal | S1 | 2028, 4 y | 0.19 Mt | 130 | company pilots (geothermal, wood chips) |
-| M8 | BEV share 10 pp above plan (pricing, incentives) | S3 cat 11 | 2028, 3 y | 5.8 Mt | 174 | margin gap of about 4,000 EUR per BEV over about 26 t saved; side effect +0.14 t cat 1 per t |
-| M9 | ICE efficiency: 48 V and full hybrids | S3 cat 11 | 2028, 3 y | 2.0 Mt | 250 | technology cost per g/km over 200,000 km |
+| M8 | BEV share 10 pp above plan (pricing, incentives), two tiers | S3 cat 11 | 2028, 3 y | 2.9 + 2.9 Mt | 128, then 221 | margin gap of about 4,000 EUR per BEV over about 26 t saved; side effect +0.14 t cat 1 per t |
+| M9 | ICE efficiency: 48 V and full hybrids, two tiers | S3 cat 11 | 2028, 3 y | 1.0 + 1.0 Mt | 180, then 320 | technology cost per g/km over 200,000 km |
+
+**Why tiers.** A single price per measure treats the first and the last tonne of a lever as
+equally cheap. That flatters large levers: the first BEV units above plan go to customers who
+almost buy anyway, the last ones need deep discounts. M5, M8 and M9 therefore come in two
+halves, a cheap first tier and an expensive second tier. The merit order then picks the cheap
+half of the BEV lever early and the expensive half late, which is closer to how a product
+planner would phase it. A full optimisation (LP over measure shares, lock-in and ramp limits)
+would capture this better still; it is held in reserve (see `docs/method.md`, weakness 2).
 
 Fallback price for gaps no measure closes: 475 EUR/t, the EU fleet excess emissions premium
 (95 EUR per g/km) spread over 200,000 km. The company uses the same figure as its internal
@@ -72,53 +80,77 @@ quarter of one year's automotive EBIT).
 
 The ladder steps down twice before it finds a rung within the limit:
 
-1. V2, net zero 2040: about 5.4 bn EUR. Out.
-2. V1.3.1, 1.5 °C on all scopes, net zero 2040: about 11 bn EUR. Out. The V1 scope 3 boundary
-   the tool picks (categories 6, 7, 11: the smallest set above 67 %) leaves out the supply
-   chain, so only the expensive use-phase measures can close the gap.
-3. V1.3.1, 1.5 °C, net zero 2050: about 1.7 bn EUR. Just out.
-4. **V2 minimum, net zero 2050: about 0.15 bn EUR. Recommended** (implied 1.64 °C).
-5. V1.3.1 minimum (scope 3 well-below 2 °C): about 2 m EUR. This is the type of target the
+1. SBTi V1.3.1, 1.5 °C on all scopes, net zero 2040: about 11 bn EUR. Out. The V1 scope 3
+   boundary the tool picks (categories 6, 7, 11: the smallest set above 67 %) leaves out the
+   supply chain, so only the expensive use-phase measures can close the gap.
+2. SBTi V2.0, net zero 2040: about 5.4 bn EUR. Out.
+3. **SBTi V1.3.1, 1.5 °C on all scopes, net zero 2050: about 1.3 bn EUR. Recommended**
+   (implied 1.65 °C on the sector reading).
+4. SBTi V2.0 minimum (net zero 2050): about 0.15 bn EUR.
+5. SBTi V1.3.1 minimum (scope 3 well-below 2 °C): about 2 m EUR. This is the type of target the
    company holds today.
+
+Compared with the single-price version, the tiers make the cheap half of the BEV lever
+available at about 130 EUR/t, which pulls the 1.5 °C, net zero 2050 rung inside the limit.
+
+**Three temperature readings.** Every rung carries three numbers (columns in `target_ladder.csv`):
+
+| Reading | What it measures | Planning round | Recommended rung | Spread across rungs |
+|---|---|---|---|---|
+| Sector (primary) | new-vehicle tank-to-wheel gCO2/km in the target year against TPI-type benchmarks (national pledges 2.4 °C, below 2 °C 1.7 °C, 1.5 °C) | 1.73 °C | 1.65 °C | 1.60 to 2.60 °C |
+| Budget | rung path 2026 to 2100 against the company's AR6 budget share (grandfathering) | | 1.69 °C | 1.56 to 3.76 °C |
+| AR6 | reduction vs 2019 in the target year against AR6 category medians | | 1.61 °C | 1.60 to 2.20 °C |
+
+The sector reading ranks the rungs because it answers the question investors ask of an
+automaker: how clean are the cars it sells compared with a sector pathway. It uses the plan's
+2030 fleet value of about 87 g/km and scales it by the scope 3 cut each rung demands. The
+budget reading spreads widest, because it counts every tonne to 2100. It also shows a caveat:
+the "carbon budget 1.7 °C" rung reads 1.85 °C on the budget scale, because after the target
+year it continues at its own slope and never reaches net zero, while the budget assumes it
+does. The AR6 reading compresses all SBTi rungs into 1.60 to 1.65 °C, so it serves as a cross
+check only.
 
 ![MAC curve](premium_automaker/fig_mac.png)
 
-The MAC curve shows why. The supply chain measures (M2 to M4) deliver about 5 Mt for less than
-50 EUR/t and close the V2 minimum gap on their own. Every step beyond that needs the use phase:
-M8 (faster BEV ramp) is the single largest lever at about 170 EUR per net tonne, well below
-the 475 EUR/t internal price. The 1.5 bn EUR limit buys about 9.6 Mt in 2030 (yellow line);
-the 1.5 °C, net zero 2040 rungs need 15 to 17 Mt.
+The MAC curve shows why the 1.5 °C rungs are expensive. The supply chain measures (M2 to M4)
+deliver about 5 Mt for less than 50 EUR/t and close the V2 minimum gap on their own. Every step
+beyond that needs the use phase: the first BEV tier (M8) is the single largest lever at about
+130 EUR per net tonne, the second tier at about 220 EUR, both well below the 475 EUR/t internal
+price. The 1.5 bn EUR limit buys about 10.3 Mt in 2030 (yellow line); the net zero 2040 rungs
+need 15 to 17 Mt.
 
-**Sensitivity: cost limit and BEV ramp.** Recommended rung per cell (`sensitivity.py`):
+**Sensitivity: cost limit and BEV ramp.** Recommended rung per cell (`sensitivity.py`; implied
+temperature on the sector reading):
 
 | Cost limit | BEV delayed (28 % in 2030) | Planning round (38 % in 2030) | Stated ambition (50 % in 2030) |
 |---|---|---|---|
-| 0 bn EUR | IPCC AR6 C2 pathway (1.5 C after high overshoot), 1.70 °C (non-SBTi) | Carbon budget 2.0 °C, geva, 1.67 °C (non-SBTi) | Carbon budget 1.7 °C, grandfathering, 1.66 °C (non-SBTi) |
-| 0.05 bn EUR | Carbon budget 2.0 °C, grandfathering, 1.69 °C (non-SBTi) | minimum (S3 WB2C), 1.65 °C | 1.5 °C, net zero 2050, 1.61 °C |
-| 0.2 bn EUR | Carbon budget 2.0 °C, grandfathering, 1.69 °C (non-SBTi) | V2 minimum, net zero 2050, 1.64 °C | 1.5 °C, net zero 2050, 1.61 °C |
-| 0.5 bn EUR | Carbon budget 2.0 °C, geva, 1.67 °C (non-SBTi) | V2 minimum, net zero 2050, 1.64 °C | 1.5 °C, net zero 2050, 1.61 °C |
-| 1 bn EUR | Carbon budget 2.0 °C, geva, 1.67 °C (non-SBTi) | V2 minimum, net zero 2050, 1.64 °C | 1.5 °C, net zero 2050, 1.61 °C |
-| 1.5 bn EUR | Carbon budget 2.0 °C, geva, 1.67 °C (non-SBTi) | V2 minimum, net zero 2050, 1.64 °C | 1.5 °C, net zero 2050, 1.61 °C |
-| 2 bn EUR | V2 minimum, net zero 2050, 1.64 °C | 1.5 °C, net zero 2050, 1.61 °C | V2, net zero 2040, 1.60 °C |
-| 6 bn EUR | V2 minimum, net zero 2050, 1.64 °C | V2, net zero 2040, 1.60 °C | V2, net zero 2040, 1.60 °C |
-| 12 bn EUR | V2, net zero 2040, 1.60 °C | V2, net zero 2040, 1.60 °C | V2, net zero 2040, 1.60 °C |
-| (no measures) | plan alone 1.69 °C | plan alone 1.66 °C | plan alone 1.64 °C |
+| 0 bn EUR | AR6 C2 pathway, 2.21 °C (non-SBTi) | Carbon budget 2.0 °C, GEVA, 1.79 °C (non-SBTi) | Carbon budget 2.0 °C, grandfathering, 1.65 °C (non-SBTi) |
+| 0.05 bn EUR | Carbon budget 2.0 °C, grandfathering, 2.10 °C (non-SBTi) | V1.3.1 minimum, 1.69 °C | V2.0 minimum (NZ 2050), 1.61 °C |
+| 0.2 bn EUR | Carbon budget 2.0 °C, grandfathering, 2.10 °C (non-SBTi) | V1.3.1 minimum, 1.69 °C | V2.0 minimum (NZ 2050), 1.61 °C |
+| 0.5 bn EUR | Carbon budget 2.0 °C, GEVA, 2.00 °C (non-SBTi) | V1.3.1 minimum, 1.69 °C | V2.0 minimum (NZ 2050), 1.61 °C |
+| 1 bn EUR | Carbon budget 2.0 °C, GEVA, 2.00 °C (non-SBTi) | V1.3.1 minimum, 1.69 °C | V2.0 minimum (NZ 2050), 1.61 °C |
+| 1.5 bn EUR | V2.0 minimum (NZ 2050), 1.83 °C | V1.3.1 NZ 2050, 1.65 °C | V2.0 NZ 2040, 1.54 °C |
+| 2 bn EUR | V2.0 minimum (NZ 2050), 1.83 °C | V1.3.1 NZ 2050, 1.65 °C | V2.0 NZ 2040, 1.54 °C |
+| 6 bn EUR | V2.0 minimum (NZ 2050), 1.83 °C | V2.0 NZ 2040, 1.61 °C | V2.0 NZ 2040, 1.54 °C |
+| 12 bn EUR | V2.0 NZ 2040, 1.64 °C | V1.3.1 NZ 2040, 1.60 °C | V2.0 NZ 2040, 1.54 °C |
+| (no measures) | plan alone 2.11 °C | plan alone 1.73 °C | plan alone 1.59 °C |
 
-
-Three readings:
+Four readings:
 
 - With the planning round as rebuilt, any limit above about 2 m EUR keeps the company inside
-  SBTi. The question is how far above the minimum it goes: about 2 bn EUR buys the 1.5 °C rung.
-- If the BEV ramp stalls at 28 % in 2030, no SBTi rung fits up to 1.5 bn EUR. The ladder then
-  redirects to a carbon budget pathway at 2.0 °C (GEVA or grandfathering), at 1.67 to 1.69 °C
-  implied. That is the case the cascade exists for.
-- At the stated 50 % BEV ambition the 1.5 °C rung costs almost nothing extra. The BEV ramp is
-  worth more than every supply chain measure together, so the most valuable decision in the
-  planning round is the BEV volume, not the choice of target framework.
+  SBTi. The step from the V1.3.1 minimum to the 1.5 °C rung costs about 1.3 bn EUR.
+- If the BEV ramp stalls at 28 % in 2030, no SBTi rung fits up to 1 bn EUR. The ladder then
+  redirects to a carbon budget pathway at 2.0 °C. On the sector reading that company sits at
+  2.0 to 2.1 °C: the fleet intensity, not the framework, sets the temperature.
+- At the stated 50 % BEV ambition the V2 net zero 2040 rung fits inside 1.5 bn EUR. The BEV
+  ramp is worth more than every supply chain measure together, so the most valuable decision
+  in the planning round is the BEV volume, not the choice of target framework.
+- The sector reading now separates the scenarios clearly (plan alone 1.59, 1.73, 2.11 °C);
+  the AR6 reading put all three within 0.05 °C.
 
-**Temperature of the planning round.** On scope 1+2 the methods spread from 1.4 to 2.4 °C
-(median 1.8 °C); the AR6 benchmark puts the all-scope plan at about 1.66 °C in 2030. GEVA
-penalises the company because its value added grows slower than the global economy.
+**Temperature of the planning round (module 4, scope 1+2).** The methods spread from 1.4 to
+2.4 °C (median 1.8 °C). GEVA penalises the company because its value added grows slower than
+the global economy.
 
 ## Limits of this case
 
@@ -127,4 +159,7 @@ penalises the company because its value added grows slower than the global econo
 - Measure costs are order-of-magnitude anchors, not company data. M8 depends most on the
   assumed BEV margin gap; at 2,000 EUR per vehicle it falls to about 90 EUR/t.
 - Scope 2 is market-based, which understates V2 S1+2 ambition.
-- The implied temperature compresses near 1.6 °C; read differences below 0.05 °C as ties.
+- The sector reading uses tank-to-wheel gCO2/km from the plan (ASSUMPTION, built from the
+  drivers), not a reported fleet value. The TPI temperature labels (1.5, 1.7, 2.4 °C) are a
+  mapping by this tool (VERIFY).
+- The AR6 reading compresses near 1.6 °C; read differences below 0.05 °C on it as ties.
