@@ -1,0 +1,11 @@
+# Remaining carbon budget from the start of 2020 (GtCO2), IPCC AR6 WGI.
+# 1.5, 1.7 and 2.0 deg C: WGI SPM Table SPM.2. 1.6, 1.8, 1.9: WGI Chapter 5 Table 5.8 (recalled, VERIFY).
+# Use from a later start year by subtracting global CO2 emitted since 2020 (see budgets.py,
+# emitted_2020_2025 = 250 GtCO2 per Forster et al. 2026, Sect. 9).
+temperature,p17,p33,p50,p67,p83,source
+1.5,900,650,500,400,300,SPM.2
+1.6,1200,850,650,550,400,Table 5.8 (VERIFY)
+1.7,1450,1050,850,700,550,SPM.2
+1.8,1750,1250,1000,850,650,Table 5.8 (VERIFY)
+1.9,2000,1450,1200,1000,800,Table 5.8 (VERIFY)
+2.0,2300,1700,1350,1150,900,SPM.2

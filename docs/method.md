@@ -1,0 +1,215 @@
+# Method
+
+This document explains what each module computes, which source it follows and why we made
+each choice. Values marked ASSUMPTION are our own; values marked VERIFY come from the
+source but were not re-read from the primary text in this build.
+
+## Module 1: SBTi method selection
+
+**Question.** Which SBTi target-setting methods apply to this company, which targets are
+mandatory, and what minimum ambition does each method demand?
+
+**Rulebooks.** The tool holds two switchable rulebooks in `src/decarbtarget/data/`:
+
+| Rulebook | Documents | Valid for submissions |
+|---|---|---|
+| `v1.3.1` | Corporate Net-Zero Standard V1.3.1, Near-Term Criteria V5.3.1, CNZS V1.3.1 Method Appendix V1.1 (Nov 2026) | until 31 Jan 2028 |
+| `v2.0` | Corporate Net-Zero Standard V2.0 Criteria (June 2026) | from 1 Feb 2027, mandatory from 1 Feb 2028 |
+
+During the transition window (Feb 2027 to Jan 2028) a company may choose. Module 2 treats
+that choice as a decision variable.
+
+**Inputs.** Sector, size (turnover, FTE, balance sheet), country income group, emissions by
+scope and scope 3 category per year, FLAG emissions, low-carbon electricity share,
+electricity growth, fossil fuel revenue share and activity data (value added, production).
+
+### V1.3.1 logic
+
+- Scope 1+2 target is always required. Methods: absolute contraction (ACA) combined or per
+  scope, sector pathway (SDA) where sector guidance exists, renewable electricity sourcing
+  (80 % by 2025, 100 % by 2030) as an alternative for scope 2.
+- Scope 3 target is required when scope 3 is at least 40 % of total emissions (C4). Near-term
+  coverage must reach 67 % (C6). Methods: ACA well-below 2 °C (minimum), ACA 1.5 °C,
+  economic or physical intensity at 7 % per year, supplier engagement.
+- FLAG target is required when FLAG emissions reach 20 % of total, or the sector is on the
+  FLAG list.
+- Base year no earlier than 2015, no multi-year averages unless sector guidance allows them
+  (C16). Target year 5 to 10 years from submission (C17). Long-term: 90 % reduction by 2050.
+
+**Absolute contraction, dynamic rate (Method Appendix Eq. 1 to 10).** Since April 2026 the
+ACA anchors on the most recent year (MRY), not on the base year:
+
+1. initial rate `d = NZA / (NZY - MRY)`
+2. initial target `TE_i = E_MRY x (1 - d x (TY - MRY))`
+3. converted to the base year `TA_c = (E_BY - TE_i) / E_BY`
+4. rate from the base year `r = max(LARR_min, TA_c / (TY - BY))`
+5. target `E_TY = E_BY x (1 - r x (TY - BY))`
+6. ambition floor: if `r x (TY - BY) > NZA`, the target follows a straight line from the
+   MRY level to the net-zero benchmark.
+
+Parameters (Table 2): scope 1 NZA 90 % by 2050, scope 2 NZA 100 % by 2040, scope 3 1.5 °C
+90 % by 2050, scope 3 well-below 2 °C 75 %, FLAG 72 % by 2050. Minimum rates: 4.2 % (scope 1,
+scope 2, scope 3 1.5 °C), 2.5 % (scope 3 well-below 2 °C), 3.03 % (FLAG). A combined scope 1+2
+target weights the initial rates by the MRY inventory and applies the 4.2 % floor after
+aggregation (ACA FAQ 2.1, 2.2). The tests reproduce the reference rates of Appendix Table 1
+(4.86 %, 5.13 %, 5.45 % for a 50:50 split; 3.00 % for scope 3 well-below 2 °C).
+
+**Consequence for target timing.** Because the target anchors on the MRY, an early base
+year with high emissions does not lower the target by itself. It only matters where the
+minimum rate binds: then `E_TY = E_BY x (1 - LARR_min x (TY - BY))`, and a high `E_BY`
+loosens the target. Module 2 finds these cases.
+
+### V2.0 logic
+
+- Company category (Table 1): Category A if turnover ≥ EUR 450 m or FTE ≥ 1,000 in any
+  country; in high-income countries also if scope 1+2 ≥ 10,000 tCO2e or two of balance sheet
+  ≥ EUR 25 m, turnover ≥ EUR 50 m, FTE ≥ 250. Otherwise Category B.
+- Base year = most recent year with comprehensive data (C4.1). Target period five years (C9.2);
+  first cycle may be shorter (C9.2a).
+- Scope 1 (C10): 100 % coverage; absolute linear to residual by 2050, or intensity for sector
+  activities (then a long-term scope 1 target is required, C11).
+- Scope 2 (C12): low-carbon electricity alignment or absolute linear to residual. Category A
+  with electricity growth above 20 % per year must set an emissions target (C12.4).
+- Scope 3 (C14, C15): mandatory for Category A. Boundary = every category with ≥ 5 % of scope 3
+  (categories 1 to 14). Options: overarching absolute, supplier or customer alignment,
+  category or activity targets.
+- Recalculation at a 5 % change per scope (C8.3).
+
+**Linear residual.** `E_TY = E_BY x (1 - NZA x (TY - BY) / (NZY - BY))`. The V2 criteria refer
+to "eligible net-zero pathways" without printing the residual levels. ASSUMPTION: we use the
+V1.3.1 Appendix benchmarks (scope 1 90 % by 2050, scope 2 100 % by 2040, scope 3 90 % by
+2050) without a minimum rate, because SBTi describes the V1.3.1 update as aligned with the V2
+direction. VERIFY against the V2 pathway resources (final release announced for Q4 2026).
+
+**Sector pathways (SDA).** `I_c(TY) = (I_c(BY) - I_s(2050)) x p(TY) x m(TY) + I_s(2050)` with
+`p(TY) = (I_s(TY) - I_s(2050)) / (I_s(BY) - I_s(2050))` and market share parameter `m`
+(Krabbe et al. 2015). The pathway values in `sda_pathways.csv` are indicative placeholders
+(ASSUMPTION); replace them with the SBTi sector tool values before using results externally.
+
+**Held open.** Financial institutions (FINZ) are recognised and routed to
+`methods.finz_placeholder`. Oil and gas companies get a warning.
+
+## Module 2: base year, target year and boundary
+
+**Question.** Given history, the planning-round forecast and known future events, which
+combination of submission year, rulebook, base year, target year and scope 3 boundary gives
+the company the easiest valid target, and the most ambitious target the plan still meets?
+
+**Events.** Each event changes selected emission columns from a year onwards, as a step or
+a linear ramp (for example, a regulation that forces electrification of sold products from
+2030). Structural events (M&A) flag a base year recalculation when they exceed 5 %.
+
+**Search space.** V1.3.1 for submissions up to 2027: every base year from 2015 to the MRY
+with actual data, MRY within two years of submission, every target year 5 to 10 years after
+submission. V2.0 for submissions from 2027: base year = MRY, target year = MRY + 5, or shorter
+in the first cycle.
+
+**Scope 3 boundary (V1.3.1).** The tool chooses which categories to cover so that coverage
+stays at or above 67 % and the covered emissions fall fastest in the forecast (exact search
+up to 12 categories). This is legitimate under C6 and is the biggest lever for a company
+whose regulation-driven reductions concentrate in one category. Under V2.0 the boundary is
+fixed by the 5 % rule.
+
+**Objectives.** All normalised by base year emissions, so that different target years compare:
+
+1. `gap_pct`: forecast minus target in the target year. This is the main objective.
+2. `cum_gap_pct`: forecast emissions above the linear target path, summed over the years after
+   the MRY, per year. Catches targets that are met only at the last moment.
+3. `achieved_larr`: the annual reduction the forecast delivers from base to target year. Among
+   candidates that meet the minimum, the highest value is the most ambitious target the plan
+   can carry.
+
+The output lists the best candidate per objective (risk-free candidates only) and the Pareto set.
+
+**Risk flags.** A base year more than 5 % above the median of its neighbours (±2 years) needs a
+justification; more than 10 % is a high risk, because V1.3.1 does not accept multi-year averages.
+COVID years and structural events are flagged. A candidate with a risk flag stays in the table
+but is not picked.
+
+**Limit.** The timing search uses absolute methods. SDA intensity timing is a next step.
+
+## Module 3: carbon budgets and allocation
+
+**Question.** Independent of SBTi: what share of the remaining global carbon budget can the
+company claim under different fairness principles, and what pathway does that imply?
+
+**Global budget.** Default: IPCC AR6 WGI (Table SPM.2, from 2020; 1.6, 1.8 and 1.9 °C from
+Chapter 5 Table 5.8, VERIFY), moved to 2026 by subtracting 250 GtCO2 emitted in 2020 to 2025
+(Forster et al. 2026, Sect. 9). Option: IGCC 2025 (Forster et al. 2026, Table 8, from 2026).
+IGCC applies AR6 methods to new data: higher observed warming and updated non-CO2 effects.
+It gives 130 GtCO2 for 1.5 °C (50 %) against 250 GtCO2 for AR6 moved to 2026. Above 2 °C the
+tables are extrapolated linearly (TCRE is close to linear).
+
+**Gas basis.** The budgets are CO2. For GHG targets we scale by global GHG / CO2 emissions in
+2024 (56.8 / 43.2 = 1.31, ASSUMPTION). This treats non-CO2 gases as if they shared the CO2
+budget proportionally; it is a common simplification and not a physical budget.
+
+**Principles.** The list follows the effort-sharing literature (Höhne et al. 2014; van den
+Berg et al. 2020) and the corporate downscaling review by Bjørn et al. (2021):
+
+| Principle | Equity idea | Company share |
+|---|---|---|
+| `grandfathering` | status quo | company / global emissions |
+| `value_added_share` | economic output | company value added / world GDP |
+| `geva` | equal intensity improvement (Randers 2012) | emissions per value added fall at the global rate |
+| `equal_per_capita` | equality | region population share, then company value added share in region |
+| `equal_cumulative_per_capita` | equality plus responsibility since 1990 | as above, minus past overuse |
+| `contraction_convergence` | gradual move from status quo to equality | shares converge by 2050 |
+| `ability_to_pay` | capability | per capita share x (GDP per capita / world)^-1/3 |
+| `greenhouse_development_rights` | responsibility and capacity (Baer et al. 2008) | BAU minus RCI x global mitigation need |
+
+Each company budget turns into a linear pathway to zero that uses the budget exactly.
+
+**Why several principles.** No principle is neutral. Grandfathering rewards past emitters;
+per capita principles favour populous, poor regions; responsibility-based principles often
+give industrialised regions a negative budget. Showing the spread is more honest than picking
+one. For companies, grandfathering and GEVA are the common choices; the region-based
+principles answer "what if the company carried its home region's fair share".
+
+**Limits.** Region data in `regions.csv` are indicative and rounded (ASSUMPTION); replace them
+with GCB, UN WPP and IMF series for external use. Region-based principles allocate
+production-based budgets and fit scope 1+2, not scope 1+2+3.
+
+## Module 4: temperature alignment of the planning round
+
+**Question.** Which warming level is the current planning round consistent with?
+
+**Plan.** History plus forecast (events applied) from 2026, extended after the plan horizon
+by a tail: `trend` (linear trend of the last five plan years, floored at zero; default),
+`constant` or `net_zero` (to 10 % residual in the net-zero year, then zero). The tail drives
+the result for short plans, so the report states it.
+
+**(a) Budget-based.** Sum plan emissions from 2026 to 2100 and find the temperature at which
+the company budget (Module 3, chosen principle) equals that sum. This answers "what warming
+follows if everyone behaved like this plan". Reported for AR6 and IGCC side by side, because
+the source alone moves the result by about 0.05 to 0.1 °C. This is the main method: it is
+physically grounded (cumulative CO2 drives warming) and consistent with Module 3.
+
+**(b) Pathway-based.** Two checks against IPCC scenarios:
+
+- *AR6 categories:* company reduction from 2019 in 2030, 2040 and 2050 against the median
+  reductions of categories C1 to C8 (AR6 WGIII Table SPM.2), interpolated to the median peak
+  warming. 2019 is the modelled base year of AR6. Simple and transparent, but it applies the
+  global average pace to every company and ignores sector differences.
+- *CDP-WWF regression (V1, 2020):* `T = intercept + slope x LAR` with mid-term (≤ 15 years)
+  2.70 and -0.31 and long-term (≤ 30 years) 2.84 and -0.48 (scenario set 4, Kyoto gases).
+  This is the market standard for temperature ratings. Version 1.5 (2024) re-fits on AR6;
+  its parameters were not available in this build, so VERIFY before quoting.
+
+**Reading the result.** The methods disagree by design. The budget method penalises late
+action (cumulative), the pathway methods look at milestone years. A plan that is late but
+steep looks better on pathways than on budgets. The report gives the range and median.
+
+## Sources
+
+- SBTi (2026): Corporate Net-Zero Standard V1.3.1, Criteria V1.3.1, Method Appendix V1.1; ACA FAQs V1.0.
+- SBTi (2026): Corporate Net-Zero Standard V2.0 Criteria; Main Changes Document.
+- IPCC (2021): AR6 WGI SPM Table SPM.2; Chapter 5 Table 5.8. IPCC (2022): AR6 WGIII SPM Table SPM.2.
+- Forster, P. M. et al. (2026): Indicators of Global Climate Change 2025. ESSD 18, 3889-3933.
+- CDP and WWF (2020): Temperature Rating Methodology V1.
+- Krabbe, O. et al. (2015): Aligning corporate greenhouse-gas emissions targets with climate goals. Nature Climate Change 5, 1057-1060.
+- Randers, J. (2012): Greenhouse gas emissions per unit of value added (GEVA). Energy Policy 48, 46-55.
+- Höhne, N., den Elzen, M., Escalante, D. (2014): Regional GHG reduction targets based on effort sharing. Climate Policy 14, 122-147.
+- van den Berg, N. J. et al. (2020): Implications of various effort-sharing approaches for national carbon budgets. Climatic Change 162, 1805-1822.
+- Baer, P. et al. (2008): The Greenhouse Development Rights Framework.
+- Bjørn, A., Lloyd, S., Matthews, D. (2021): From the Paris Agreement to corporate climate commitments. Environmental Research Letters 16, 054019.

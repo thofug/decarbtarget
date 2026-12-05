@@ -1,0 +1,97 @@
+# Sector catalogue for method selection. One entry per SBTi sector or sector guidance.
+# sda:            key into sda_pathways.csv when an intensity convergence pathway exists
+# sda_mandatory:  scope 1 (and 2) targets must follow the sector pathway
+# flag_designated: FLAG target required regardless of the 20 % trigger (FLAG guidance sector list)
+# route:          special handling: finz (out of scope, held open), oil_gas, power
+# Notes summarise the sector guidance; check the current guidance before submission.
+cross_sector:
+  label: General / cross-sector (no sector guidance)
+  notes: Absolute contraction for all scopes; intensity targets for scope 3.
+automotive:
+  label: Automotive (land transport OEM)
+  sda: null
+  notes: >-
+    Land transport guidance: use-phase (scope 3 cat. 11) usually dominates; well-to-wheel
+    intensity targets per vehicle-km are common. Cat. 11 must be in the scope 3 boundary.
+power_generation:
+  label: Electricity generation
+  sda: power
+  sda_mandatory: true
+  route: power
+  notes: Scope 1 generation intensity on the 1.5 °C power pathway; long-term net-zero year by 2040.
+cement:
+  label: Cement
+  sda: cement
+  sda_mandatory: true
+  notes: Intensity per tonne of cementitious product.
+iron_steel:
+  label: Iron and steel
+  sda: iron_steel
+  sda_mandatory: true
+  notes: Steel guidance (2023) uses a scrap-share dependent intensity pathway; core boundary S1, S2 and selected S3.
+aluminium:
+  label: Aluminium
+  sda: aluminium
+  sda_mandatory: true
+  notes: Aluminium guidance; intensity per tonne of aluminium. Pathway values must be supplied.
+pulp_paper:
+  label: Forest, pulp and paper
+  sda: pulp_paper
+  flag_designated: true
+  notes: FLAG target required; energy emissions via sector pathway or ACA.
+buildings:
+  label: Buildings / real estate
+  sda: buildings
+  notes: Buildings guidance (2024); operational and embodied emissions; intensity per m2.
+transport_services:
+  label: Transport services (road, rail, logistics)
+  sda: transport
+  notes: Intensity per tonne-km or passenger-km.
+aviation:
+  label: Aviation
+  sda: aviation
+  sda_mandatory: true
+  notes: Well-to-wake intensity per RTK/RPK.
+maritime:
+  label: Maritime shipping
+  sda: maritime
+  sda_mandatory: true
+  notes: Well-to-wake intensity per tonne-nautical-mile; net-zero year from the maritime pathway.
+chemicals:
+  label: Chemicals
+  sda: chemicals
+  notes: Sector guidance in development; ACA applies until it is final.
+oil_gas:
+  label: Oil and gas
+  route: oil_gas
+  notes: >-
+    No validation route for companies with a large fossil fuel revenue share while the sector
+    standard is pending. Companies that sell fossil fuels must cover cat. 11. VERIFY current status.
+ict:
+  label: ICT (telecoms, data centres)
+  notes: ITU-aligned pathways for mobile, fixed and data centre operators; ACA otherwise.
+apparel:
+  label: Apparel and footwear
+  notes: ACA; scope 3 (purchased goods) dominates.
+food_beverage:
+  label: Food production and processing
+  flag_designated: true
+  notes: FLAG target required; non-FLAG emissions via ACA.
+agriculture:
+  label: Agriculture
+  flag_designated: true
+food_retail:
+  label: Food and staples retailing
+  flag_designated: true
+tobacco:
+  label: Tobacco
+  flag_designated: true
+pharma:
+  label: Pharmaceuticals and life sciences
+  notes: ACA; scope 3 cat. 1 dominates.
+financial_institutions:
+  label: Financial institutions
+  route: finz
+  notes: >-
+    Financial Institutions Net-Zero Standard (FINZ) applies. Out of scope of this tool for now;
+    the interface is held open (see methods.finz_placeholder).

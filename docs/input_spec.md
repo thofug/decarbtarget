@@ -1,0 +1,53 @@
+# Input specification
+
+One YAML file per case. `decarbtarget init` writes one interactively; `examples/` holds two
+complete dummy cases. Emissions in tCO2e, money in EUR (size thresholds) or USD (value added).
+
+```yaml
+company:
+  name: Industrial manufacturer (anonymised)   # label only; keep cases anonymised
+  sector: cross_sector          # key from src/decarbtarget/data/sectors.yaml
+  country_income: high          # high | other (World Bank income group, for V2 Category A)
+  region: Germany               # row in data/regions.csv (Module 3)
+  turnover_eur: 8.0e+09         # V2 company category
+  fte: 30000
+  balance_sheet_eur: 6.0e+09    # optional
+  submission_year: 2027         # planned submission
+  submission_years: [2027, 2028, 2029]   # Module 2 search space (optional)
+  net_zero_year: 2050
+  base_year: 2019               # optional, fixes the V1.3.1 base year in Module 1
+  target_year: 2032             # optional
+  first_cycle: true             # first V2 validation: shorter cycle allowed
+  lce_share: 0.45               # low-carbon electricity share, most recent year (V2 scope 2)
+  electricity_growth: 0.02      # average annual growth over the cycle (V2 C12.4)
+  fossil_fuel_revenue_share: 0.0
+  sda_activity: production      # activity column for sector intensity (SDA sectors)
+  value_added_column: value_added_usd
+
+emissions:
+  history:                      # actual years; base years must come from here
+    2019: {s1: 225000, s2: 140000, s3: {1: 2600000, 11: 4900000}, flag: 0}
+  forecast:                     # planning round, without the events below
+    2026: {s1: 180000, s2: 68000, s3: {1: 2200000, 11: 4100000}}
+
+activity:                       # optional; per year
+  2019: {value_added_usd: 3.8e+09, production: 1.1e+06}
+
+events:                         # optional; applied to forecast years
+  - name: Product regulation
+    year: 2030
+    kind: ramp                  # step | ramp
+    ramp_years: 3
+    change: -0.30               # relative change once fully effective
+    scope: s3                   # s1 | s2 | s3
+    categories: [11]            # scope 3 categories (omit = all)
+    structural: false           # true for M&A: base year recalculation check
+    in_forecast: false          # true if the forecast already contains the effect
+```
+
+Rules:
+
+- `s2` is location-based (V2 C9.4 uses the location-based inventory for ambition).
+- `flag` is the FLAG part of scope 1 and 3, used for the 20 % trigger only.
+- History wins where history and forecast overlap.
+- Use rounded values (two significant figures) and mark non-public inputs as ASSUMPTION in comments.

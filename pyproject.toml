@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "decarbtarget"
+version = "0.1.0"
+description = "Derive, time and benchmark corporate emission reduction targets: SBTi method selection (CNZS V1.3.1 and V2.0), base and target year optimisation, carbon budget allocation and temperature alignment."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "All rights reserved" }
+authors = [{ name = "Thomas Fugger" }]
+dependencies = ["pandas>=2.0", "numpy>=1.24", "pyyaml>=6.0", "matplotlib>=3.7"]
+keywords = ["SBTi", "science-based targets", "carbon budget", "effort sharing", "temperature alignment"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+decarbtarget = "decarbtarget.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+decarbtarget = ["data/*.yaml", "data/*.csv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

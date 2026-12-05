@@ -1,0 +1,8 @@
+# CDP-WWF Temperature Rating Methodology V1 (2020), Table 2, scenario set 4, GHG (Kyoto gases).
+# Temperature (deg C, 2100) = intercept + slope x LAR, LAR in % per year.
+# Version 1.5 (Sept 2024) re-fits the models on the AR6 database; its parameters were not
+# available in this build. VERIFY and add a v1.5 row when available.
+version,horizon,max_years,intercept,slope,r2
+v1,mid,15,2.70,-0.31,0.83
+v1,long,30,2.84,-0.48,0.93
+v1,default_no_target,,3.2,,

@@ -1,0 +1,10 @@
+# Remaining carbon budget from the start of 2026 (GtCO2), TCRE uncertainty only.
+# Source: Forster et al. (2026), Indicators of Global Climate Change 2025, ESSD 18, 3889-3933,
+# Table 8. https://doi.org/10.5194/essd-18-3889-2026 (CC-BY 4.0)
+temperature,p10,p17,p33,p50,p67,p83,p90
+1.5,480,340,210,130,80,30,10
+1.6,840,630,430,320,240,170,130
+1.7,1210,930,650,500,390,300,250
+1.8,1570,1220,870,680,550,430,370
+1.9,1940,1510,1090,860,700,560,480
+2.0,2300,1800,1310,1050,860,690,600

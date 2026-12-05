@@ -1,0 +1,48 @@
+# SBTi Corporate Net-Zero Standard V1.3.1 with Corporate Near-Term Criteria V5.3.1
+# and the CNZS V1.3.1 Method Appendix (ACA dynamic rate adjustment, April 2026, V1.1 Nov 2026).
+# Every number carries its source. Values marked VERIFY were not read from the primary text
+# in this build and must be checked before a validation submission.
+id: v1.3.1
+name: SBTi CNZS V1.3.1 / Near-Term Criteria V5.3.1
+valid_for_submissions:
+  until: "2028-01-31"          # CNZS V2 Main Changes Document: V1.3.1 open until 31 Jan 2028
+sources:
+  criteria: https://files.sciencebasedtargets.org/production/files/Net-Zero-Standard-Criteria.pdf
+  standard: https://files.sciencebasedtargets.org/production/files/Net-Zero-Standard.pdf
+  method_appendix: https://files.sciencebasedtargets.org/production/files/CNZS-V1.3.1-Method-Appendix.pdf
+
+base_year:
+  earliest: 2015               # C16
+  multi_year_average: false    # C16: not accepted unless sector guidance allows it
+  same_base_year_s1_s2: true   # C16
+most_recent_year:
+  max_lag_years: 2             # Near-term criteria C14 fn 19: for 2026 submissions MRY 2024 or 2025. VERIFY wording
+target_year:
+  min_years_from_submission: 5 # C17
+  max_years_from_submission: 10
+long_term:
+  latest_year: 2050            # C17
+  min_reduction: 0.90          # Annex B.1: 90 % for all scopes
+  coverage_s12: 0.95
+  coverage_s3: 0.90
+boundary:
+  coverage_s12_near_term: 0.95 # Near-term criteria. VERIFY
+scope3:
+  trigger_share_of_total: 0.40 # Near-term criteria C4
+  near_term_coverage: 0.67     # Near-term criteria C6
+  intensity_yoy_rate: 0.07     # 7 % per year physical or economic intensity. VERIFY current CAI
+flag:
+  trigger_share_of_total: 0.20 # FLAG guidance. VERIFY against FLAG Guidance V1.2 (March 2026)
+renewable_electricity:         # Scope 2 alternative: active annual sourcing
+  milestones: {2025: 0.80, 2030: 1.00}
+recalculation:
+  significance_threshold: 0.05
+  revalidation_cycle_years: 5
+
+# ACA parameters, Method Appendix Table 2
+aca:
+  scope1:   {nza: 0.90, nzy: 2050, larr_min: 0.042}
+  scope2:   {nza: 1.00, nzy: 2040, larr_min: 0.042}
+  scope3_15c: {nza: 0.90, nzy: 2050, larr_min: 0.042}
+  scope3_wb2c: {nza: 0.75, nzy: 2050, larr_min: 0.025}   # Appendix lists NZY "NA"; Table 1 reference values imply 2050
+  flag:     {nza: 0.72, nzy: 2050, larr_min: 0.0303}

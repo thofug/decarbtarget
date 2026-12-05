@@ -1,0 +1,14 @@
+# Region data for effort-sharing allocation, reference year 2024.
+# ASSUMPTION: indicative, rounded values compiled from Global Carbon Budget 2025 (fossil CO2),
+# UN World Population Prospects 2024 and IMF WEO (GDP, PPP). cum_co2_1990_2024 is an
+# approximation from interpolated annual values (+-10 %). Replace with the source series
+# before external use.
+region,population_bn,gdp_ppp_tn_intd,co2_fossil_gt,cum_co2_1990_2024_gt
+World,8.16,185.0,37.4,1040
+China,1.41,37.0,12.0,235
+USA,0.340,29.0,4.9,192
+EU27,0.449,27.0,2.5,116
+India,1.45,16.0,3.2,55
+Japan,0.124,6.6,0.96,42
+Germany,0.0845,5.7,0.57,29
+Switzerland,0.0090,0.85,0.034,1.5

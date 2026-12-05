@@ -1,0 +1,23 @@
+# Sector intensity pathways for the Sectoral Decarbonisation Approach.
+# ASSUMPTION: indicative values, rounded, shaped after IEA Net Zero Roadmap (2023) sector
+# trajectories. They are placeholders for the official SBTi sector tool values, which are
+# not redistributable. Replace before using results externally. Unit per sector in column "unit".
+sector,unit,year,intensity
+power,tCO2e/MWh,2020,0.46
+power,tCO2e/MWh,2025,0.40
+power,tCO2e/MWh,2030,0.17
+power,tCO2e/MWh,2035,0.07
+power,tCO2e/MWh,2040,0.00
+power,tCO2e/MWh,2050,0.00
+cement,tCO2e/t cementitious,2020,0.59
+cement,tCO2e/t cementitious,2025,0.56
+cement,tCO2e/t cementitious,2030,0.46
+cement,tCO2e/t cementitious,2035,0.37
+cement,tCO2e/t cementitious,2040,0.27
+cement,tCO2e/t cementitious,2050,0.12
+iron_steel,tCO2e/t crude steel,2020,1.90
+iron_steel,tCO2e/t crude steel,2025,1.80
+iron_steel,tCO2e/t crude steel,2030,1.40
+iron_steel,tCO2e/t crude steel,2035,1.05
+iron_steel,tCO2e/t crude steel,2040,0.70
+iron_steel,tCO2e/t crude steel,2050,0.15

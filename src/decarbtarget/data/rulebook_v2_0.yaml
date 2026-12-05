@@ -1,0 +1,49 @@
+# SBTi Corporate Net-Zero Standard V2.0 (published 11 June 2026).
+# Validations from 1 February 2027, mandatory from 1 February 2028.
+# Criteria numbers refer to the V2.0 Criteria document.
+id: v2.0
+name: SBTi CNZS V2.0
+valid_for_submissions:
+  from: "2027-02-01"
+sources:
+  criteria: https://files.sciencebasedtargets.org/production/files/Corporate-Net-Zero-Standard-V2-Criteria.pdf
+  main_changes: https://files.sciencebasedtargets.org/production/files/Corporate-Net-Zero-Standard-V2-Main-Changes-Document.pdf
+
+company_category:              # Table 1
+  any_country_A:               # meets at least one
+    turnover_eur: 450000000.0
+    fte: 1000
+  high_income_A:               # S1+2 >= 10 kt, or at least two of the three
+    s12_tco2e: 10000
+    balance_sheet_eur: 25000000.0
+    turnover_eur: 50000000.0
+    fte: 250
+
+base_year:
+  rule: most_recent_year       # C4.1: most recent year with comprehensive data
+target_year:
+  cycle_years: 5               # C9.2: five-year period from the start of the most recent reporting period
+  first_cycle_may_be_shorter: true   # C9.2a
+long_term:
+  latest_year: 2050            # C9.3
+coverage:
+  scope1: 1.00                 # C10.1
+  scope2: 1.00                 # C12.1
+  scope3_significant_category: 0.05   # C14.1: every category >= 5 % of S3 (cat 1-14)
+  scope3_significant_eia: 0.05        # C6.3
+scope2:
+  high_growth_trigger: 0.20    # C12.4: average annual electricity growth > 20 % => S2 emissions target (Cat A)
+recalculation:
+  significance_threshold: 0.05 # C8.3, per scope; plus S3 categories crossing 5 %
+
+# Residual levels are set by "eligible net-zero pathways" (C10.2, C12.2, C15.1). The criteria
+# do not print the numbers. ASSUMPTION: same benchmark as the V1.3.1 Method Appendix, which
+# SBTi says follows the V2 direction. No minimum rate floor is applied. VERIFY against the
+# V2 pathway resources (final versions announced for Q4 2026).
+linear_residual:
+  scope1: {nza: 0.90, nzy: 2050}
+  scope2: {nza: 1.00, nzy: 2040}
+  scope3: {nza: 0.90, nzy: 2050}
+  flag:   {nza: 0.72, nzy: 2050}
+lce:
+  full_year: 2040              # ASSUMPTION: LCE alignment reaches 100 % in the year S2 reaches zero
