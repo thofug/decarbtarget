@@ -1,7 +1,7 @@
 # Project context for Claude Code
 
 ## What this is
-`decarbtarget` (repo duudsonit/decarbtarget, public): a standalone Python tool to derive, time and benchmark
+`decarbtarget` (repo thofug/decarbtarget, public): a standalone Python tool to derive, time and benchmark
 corporate emission reduction targets. Owner: Thomas Fugger. Separate from `sipd` (no code
 dependency; a sipd adapter for forecasts is a possible later addition).
 No licence (all rights reserved): do not add a licence file or licence headers.

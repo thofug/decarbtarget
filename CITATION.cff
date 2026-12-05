@@ -6,7 +6,7 @@ authors:
     given-names: Thomas
 version: 0.1.0
 date-released: 2026-12-05
-repository-code: "https://github.com/duudsonit/decarbtarget"
+repository-code: "https://github.com/thofug/decarbtarget"
 type: software
 keywords:
   - SBTi

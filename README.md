@@ -50,7 +50,7 @@ If you use or refer to this tool, its method or its results, please cite the rep
 
 > Fugger, T. (2026). *decarbtarget: deriving, timing and benchmarking corporate emission
 > reduction targets under a cost limit* (version 0.1.0). Software and documentation.
-> https://github.com/duudsonit/decarbtarget
+> https://github.com/thofug/decarbtarget
 
 GitHub shows the same reference under "Cite this repository" (from `CITATION.cff`). For the
 sector-integrated portfolio method behind the related tool `sipd`, cite the dissertation:
