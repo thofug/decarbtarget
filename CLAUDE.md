@@ -18,8 +18,10 @@ No licence (all rights reserved): do not add a licence file or licence headers.
 
 ## Modules
 0. `ladder.py` + `costs.py`: entry point. Assumptions incl. additional measures and a cost limit;
-   SBTi rungs from highest ambition down, then non-SBTi fallbacks (AR6 C1-C5, budget pathways);
+   SBTi rungs from highest ambition down, then non-SBTi fallbacks (AR6 C1-C5, budget pathways,
+   EU CTB 7 % rate, sales-weighted national pledges), then the own target (plan + full limit);
    recommend the first rung within the limit; implied AR6 temperature as common scale.
+   Measures may carry `side_effects`. Every run draws the MAC curve (`fig_mac.png`).
 1. `methods.py`: SBTi method selection. Rulebooks `v1.3.1` (CNZS V1.3.1 + NTC V5.3.1 + Method
    Appendix ACA, Eq. 1-10) and `v2.0` (CNZS V2.0, June 2026), switchable. FINZ held open
    (`finz_placeholder`).
@@ -31,6 +33,16 @@ No licence (all rights reserved): do not add a licence file or licence headers.
    Eight effort-sharing principles.
 4. `alignment.py`: temperature of the planning round. Budget-based (main) plus AR6 categories
    and CDP-WWF regression; AR6 and IGCC side by side.
+
+## Figures
+Use the dissertation palette from sipd (`figures.py` header lists the roles): navy = actual/plan
+and SBTi, crimson = non-SBTi alternatives, yellow = own target and use phase, blue-grey =
+upstream. Keep these roles in every new figure.
+
+## Cases
+- Case 1 anonymised premium automaker: `scripts/premium_automaker/build_case.py` (sources listed
+  without names), `examples/premium_automaker.yaml` (generated), `sensitivity.py`,
+  write-up `docs/cases/premium_automaker.md`. Never name the company in the repo.
 
 ## Commands
 ```bash
@@ -44,5 +56,7 @@ pytest
 - SDA pathway values are placeholders; add official sector tool values where licence allows.
 - CDP-WWF V1.5 regression parameters; AR6 C4-C7 rows marked recalled.
 - Region data indicative; replace with GCB / UN WPP / IMF series.
-- Ladder: measure interactions ignored, linear cost; V2 rungs use ACA-type residuals even in SDA sectors.
+- Ladder: linear cost per measure; side effects only netted within the scope group; implied
+  temperature compresses near 1.5 °C; V2 rungs use ACA-type residuals even in SDA sectors.
+  Options per weakness in docs/method.md, section "Known weaknesses and options".
 - Module 2 for SDA intensity targets; FINZ module; sipd adapter.

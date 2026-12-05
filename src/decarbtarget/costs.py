@@ -34,8 +34,27 @@ def _df(c: Company, year: int) -> float:
 
 
 def _merit(c: Company, cols: list[str], ty: int):
-    ms = [m for m in c.measures if set(m.columns) & set(cols) and m.start_year <= ty]
-    return sorted(ms, key=lambda m: m.cost_eur_per_t)
+    ms = [m for m in c.measures if set(m.columns) & set(cols) and m.start_year <= ty
+          and m.net_share(cols) > 0]
+    return sorted(ms, key=lambda m: m.cost_eur_per_t / m.net_share(cols))
+
+
+def mac_table(c: Company, ty: int) -> "list[dict]":
+    """Measures as MAC curve entries: abatement in ``ty`` (gross and net of side effects on all
+    scopes), cost per gross and per net tonne, cumulative discounted cost to ``ty``."""
+    allc = list(dict.fromkeys(["s1", "s2"] + [f"s3_{i}" for i in range(1, 16)]))
+    rows = []
+    for m in c.measures:
+        if m.start_year > ty:
+            continue
+        net = m.net_share(allc)
+        rows.append({"measure": m.name, "columns": ",".join(m.columns), "start_year": m.start_year,
+                     "abatement_t": m.abatement(ty), "net_abatement_t": m.abatement(ty) * net,
+                     "cost_eur_per_t": m.cost_eur_per_t,
+                     "cost_eur_per_net_t": m.cost_eur_per_t / net if net > 0 else float("inf"),
+                     "cum_cost_eur": sum(m.abatement(y) * m.cost_eur_per_t * _df(c, y)
+                                         for y in range(m.start_year, ty + 1))})
+    return sorted(rows, key=lambda r: r["cost_eur_per_net_t"])
 
 
 def close_gap(c: Company, cols: list[str], target_ty: float, ty: int) -> GapCost:
@@ -45,7 +64,7 @@ def close_gap(c: Company, cols: list[str], target_ty: float, ty: int) -> GapCost
         return GapCost(gap, 0.0)
     remaining, cost, used = gap, 0.0, []
     for m in _merit(c, cols, ty):
-        a_ty = m.abatement(ty)
+        a_ty = m.abatement(ty) * m.net_share(cols)
         if a_ty <= 0:
             continue
         frac = min(1.0, remaining / a_ty)
@@ -65,11 +84,18 @@ def close_gap(c: Company, cols: list[str], target_ty: float, ty: int) -> GapCost
     return GapCost(gap, cost, used, remaining)
 
 
-def max_abatement(c: Company, cols: list[str], ty: int, budget: float) -> tuple[float, float]:
-    """Largest target-year abatement the budget buys (listed measures, then fallback).
-    Returns (abatement in the target year, cost)."""
+def _merit_net(c: Company, cols: list[str], ty: int):
+    """Merit order by cost per net tonne (side effects inside ``cols`` reduce the net tonne)."""
+    ms = [m for m in _merit(c, cols, ty) if m.net_share(cols) > 0]
+    return sorted(ms, key=lambda m: m.cost_eur_per_t / m.net_share(cols))
+
+
+def max_abatement(c: Company, cols: list[str], ty: int, budget: float,
+                  detail: list | None = None) -> tuple[float, float]:
+    """Largest target-year net abatement the budget buys (listed measures, then fallback).
+    Returns (abatement in the target year, cost). ``detail`` collects (measure, share, net t in ty)."""
     spent, abated = 0.0, 0.0
-    for m in _merit(c, cols, ty):
+    for m in _merit_net(c, cols, ty):
         full = sum(m.abatement(y) * m.cost_eur_per_t * _df(c, y) for y in range(m.start_year, ty + 1))
         if full <= 0:
             continue
@@ -77,7 +103,10 @@ def max_abatement(c: Company, cols: list[str], ty: int, budget: float) -> tuple[
         if frac <= 0:
             break
         spent += frac * full
-        abated += frac * m.abatement(ty)
+        net = frac * m.abatement(ty) * m.net_share(cols)
+        abated += net
+        if detail is not None:
+            detail.append((m, frac, net))
     if c.fallback_cost_eur_per_t and spent < budget:
         start, n = c.submission_year, max(1, ty - c.submission_year)
         unit = sum((y - start) / n * c.fallback_cost_eur_per_t * _df(c, y) for y in range(start + 1, ty + 1))
@@ -85,4 +114,6 @@ def max_abatement(c: Company, cols: list[str], ty: int, budget: float) -> tuple[
             extra = (budget - spent) / unit
             abated += extra
             spent = budget
+            if detail is not None:
+                detail.append((None, 1.0, extra))
     return abated, spent

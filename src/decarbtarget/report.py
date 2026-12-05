@@ -121,6 +121,9 @@ def ladder_md(c: Company, ladder: pd.DataFrame, rec: dict) -> str:
     out = ["## Step 0: target ladder under the cost limit", ""]
     out.append(f"Cost limit for measures beyond the planning round: **{_eur(limit) if limit is not None else 'none set'}** "
                f"(cumulative to the target year, discounted at {c.discount_rate:.0%} to {c.submission_year}).")
+    if c.fallback_cost_eur_per_t is None:
+        out.append("\n*Warning:* no fallback price set, so any gap the listed measures cannot close counts as "
+                   "not closable. Set `cost.fallback_eur_per_t` (e.g. an internal carbon price).")
     pick = rec["pick"]
     if pick is None:
         out.append("\n**No rung fits the cost limit.** Raise the limit, add measures, or accept the planning "
@@ -153,6 +156,9 @@ def ladder_md(c: Company, ladder: pd.DataFrame, rec: dict) -> str:
              if r["family"] == "SBTi" and r["note"]]
     if notes:
         out += ["", "Notes:", ""] + notes
+    if ladder.attrs.get("dropped"):
+        out += ["", "Alternatives at least as ambitious as the SBTi minimum (not used as fallbacks): "
+                + "; ".join(ladder.attrs["dropped"]) + "."]
     out += ["", "Implied temperature: reduction vs 2019 over the covered scopes in the target year, interpolated "
             "across IPCC AR6 categories (median peak warming). It puts SBTi and alternative targets on one scale; "
             "it is not an SBTi or CDP rating.", ""]

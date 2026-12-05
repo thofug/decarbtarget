@@ -67,3 +67,32 @@ def test_sda_mandatory_replaces_aca():
     v1 = lad[lad["rulebook"] == "v1.3.1"]
     assert len(v1) == 1 and "SDA" in v1["label"].iloc[0]
     assert np.isfinite(lad["implied_temp"]).all()
+
+
+def test_side_effects_reduce_net_abatement(c):
+    c.discount_rate = 0.0
+    c.fallback_cost_eur_per_t = None
+    cols = c.s3_cols_present()
+    e = c.emissions()
+    f = float(e.loc[2030, cols].sum())
+    c.measures = [Measure("bev", ["s3_11"], 2027, 100_000, 10.0, side_effects={"s3_1": 0.5})]
+    g = close_gap(c, cols, f - 50_000, 2030)
+    assert g.feasible and g.used[0][1] == pytest.approx(1.0)      # needs full measure: 100 kt gross = 50 kt net
+    assert not close_gap(c, cols, f - 60_000, 2030).feasible
+
+
+def test_new_rungs_present():
+    c = load_company("examples/premium_automaker.yaml")
+    lad = build_ladder(c)
+    assert (lad["family"] == "Own").sum() == 1
+    labels = " ".join(lad["label"]) + " ".join(lad.attrs["dropped"])
+    assert "Climate Transition Benchmark" in labels and "National pledges" in labels
+    own = lad[lad["family"] == "Own"].iloc[0]
+    assert own["within_limit"]
+
+
+def test_mac_table_sorted(c):
+    from decarbtarget.costs import mac_table
+    rows = mac_table(c, 2030)
+    costs = [r["cost_eur_per_net_t"] for r in rows]
+    assert costs == sorted(costs)

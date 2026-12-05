@@ -57,7 +57,14 @@ measures:                       # additional measures beyond the planning round 
     ramp_years: 3               # linear ramp to full abatement
     abatement_t: 40000          # tCO2e per year at full effect
     cost_eur_per_t: 90          # levelised cost per tonne
+    side_effects: {1: 0.14}     # optional: t added (+) or removed (-) per t abated, by column
+                                # (scope 3 category number or s1/s2); e.g. a BEV ramp adds battery
+                                # emissions in category 1
 ```
+
+Optional under `company`: `sales_regions: {EU27: 0.41, USA: 0.17, China: 0.25, World: 0.17}`
+(sales shares for the national-pledges rung; keys from `data/ndc_pathways.csv`, others count as
+World; default: the company's `region`).
 
 Rules:
 

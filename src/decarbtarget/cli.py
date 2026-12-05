@@ -55,7 +55,8 @@ def main(argv: list[str] | None = None) -> None:
     parts = [f"# {c.name}", ""]
     if a.cmd in ("target", "run"):
         lad = build_ladder(c)
-        parts.append(report.ladder_md(c, lad, recommend(c, lad)))
+        rec = recommend(c, lad)
+        parts.append(report.ladder_md(c, lad, rec))
     if a.cmd in ("assess", "run"):
         for rid in _rulebooks(a.rulebook):
             parts.append(report.assessment_md(c, assess(c, rid)))
@@ -79,7 +80,8 @@ def main(argv: list[str] | None = None) -> None:
         from . import figures
         if a.cmd in ("target", "run"):
             lad.to_csv(out / "target_ladder.csv", index=False)
-            figures.ladder_figure(lad, out / "fig_ladder.png")
+            figures.ladder_figure(lad, out / "fig_ladder.png", rec)
+            figures.mac_figure(c, lad, out / "fig_mac.png").to_csv(out / "mac.csv", index=False)
         if a.cmd in ("timing", "run"):
             res["all"].to_csv(out / "timing_candidates.csv", index=False)
             figures.timing_figure(c, res, out / "fig_timing.png")

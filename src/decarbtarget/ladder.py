@@ -30,13 +30,14 @@ from .pathways import aca_v131, aca_v131_s12, linear_residual, sda_intensity
 from .timing import _rulebooks_for, _s3_cover_v131
 
 AR6_ALTERNATIVES = ["C1", "C2", "C3", "C4", "C5"]
+CTB_RATE = 0.07   # EU Climate Transition / Paris-aligned Benchmark self-decarbonisation rate
 BUDGET_ALTERNATIVES = [("grandfathering", t) for t in (1.5, 1.7, 2.0, 2.5)] + \
                       [("geva", t) for t in (1.5, 1.7, 2.0, 2.5)]
 
 
 @dataclass
 class Rung:
-    family: str          # "SBTi" or "Alternative"
+    family: str          # "SBTi", "Alternative" or "Own"
     label: str
     rulebook: str
     base_year: int
@@ -141,6 +142,59 @@ def _alternative_rungs(c: Company, ty: int) -> list[Rung]:
     return out
 
 
+def ndc_reduction(region: str, year: int) -> float:
+    """Pledged reduction vs 2019 in ``year`` (linear 2019-2030-2035, extended at the 2030-35 slope)."""
+    t = data_lib.table("ndc_pathways.csv").set_index("region")
+    r = t.loc[region if region in t.index else "World"]
+    r30, r35 = float(r["red_2030"]), float(r["red_2035"])
+    if year <= 2030:
+        return r30 * (year - 2019) / 11
+    return r30 + (r35 - r30) * (year - 2030) / 5
+
+
+def _policy_rungs(c: Company, ty: int) -> list[Rung]:
+    """Alternatives used by investors and regulators: EU benchmark rate and national pledges."""
+    e = c.emissions()
+    cats = c.s3_cols_present()
+    last = c.last_actual_year
+    f = (1 - CTB_RATE) ** (ty - last)
+    out = [Rung("Alternative", "EU Climate Transition Benchmark rate (7 % p.a.)", "EU BMR", last, ty,
+                float(e.loc[last, ["s1", "s2"]].sum()) * f,
+                float(e.loc[last, cats].sum()) * f if cats else None, cats,
+                note=f"{1 - f:.0%} below {last}; Delegated Regulation (EU) 2020/1818 Art. 7")]
+    w = c.sales_regions or {c.region: 1.0}
+    tot = sum(w.values())
+    red = sum(v / tot * ndc_reduction(k, ty) for k, v in w.items())
+    ref = _ref_year(c)
+    out.append(Rung("Alternative", "National pledges, sales-weighted (TPI-type)", "NDC", ref, ty,
+                    float(e.loc[ref, ["s1", "s2"]].sum()) * (1 - red),
+                    float(e.loc[ref, cats].sum()) * (1 - red) if cats else None, cats,
+                    note=f"{red:.0%} below {ref}; weights " + ", ".join(f"{k} {v / tot:.0%}" for k, v in w.items())))
+    return out
+
+
+def _own_rung(c: Company, ty: int) -> Rung | None:
+    """Own target: planning round plus everything the cost limit buys (merit order over all scopes)."""
+    if c.max_additional_cost_eur is None:
+        return None
+    e = c.emissions()
+    cats = c.s3_cols_present()
+    cols = ["s1", "s2"] + cats
+    det: list = []
+    max_abatement(c, cols, ty, c.max_additional_cost_eur, det)
+    f12 = float(e.loc[ty, ["s1", "s2"]].sum())
+    f3 = float(e.loc[ty, cats].sum()) if cats else 0.0
+    a12 = sum(n for m, _, n in det if m is not None and set(m.columns) <= {"s1", "s2"})
+    a3 = sum(n for m, _, n in det if m is not None and not set(m.columns) <= {"s1", "s2"})
+    fb = sum(n for m, _, n in det if m is None)
+    share12 = f12 / (f12 + f3) if f12 + f3 else 1.0
+    a12, a3 = a12 + fb * share12, a3 + fb * (1 - share12)
+    return Rung("Own", "Own target: planning round + full cost limit", "own", c.last_actual_year, ty,
+                max(0.0, f12 - a12), max(0.0, f3 - a3) if cats else None, cats,
+                note="self-derived; not third-party validated; disclose method (ISO/DIS 14060 asks for "
+                     "a third-party pathway)")
+
+
 def _implied_temperature(c: Company, r: Rung) -> float:
     e = c.emissions()
     ref = _ref_year(c)
@@ -154,7 +208,8 @@ def build_ladder(c: Company) -> pd.DataFrame:
     rows = []
     sbti = _sbti_rungs(c)
     alt_ty = c.target_year or (sbti[-1].target_year if sbti else c.last_actual_year + 5)
-    rungs = sbti + _alternative_rungs(c, alt_ty)
+    own = _own_rung(c, alt_ty)
+    rungs = sbti + _alternative_rungs(c, alt_ty) + _policy_rungs(c, alt_ty) + ([own] if own else [])
     for r in rungs:
         g12 = close_gap(c, ["s1", "s2"], r.s12_target, r.target_year)
         g3 = close_gap(c, r.s3_cover, r.s3_target, r.target_year) if r.s3_target is not None else None
@@ -179,12 +234,15 @@ def build_ladder(c: Company) -> pd.DataFrame:
     df = df[~dup]
     s = df[df["family"] == "SBTi"].sort_values(["implied_temp", "cost_eur"])
     sbti_floor = s["implied_temp"].max() if not s.empty else -np.inf
-    a = df[(df["family"] == "Alternative") & (df["implied_temp"] > sbti_floor + 1e-9)]
+    alt = df[df["family"] == "Alternative"]
+    a = alt[alt["implied_temp"] > sbti_floor + 1e-9]
+    dropped = alt[alt["implied_temp"] <= sbti_floor + 1e-9]
     a = a.sort_values(["implied_temp", "cost_eur"])
-    df = pd.concat([s, a], ignore_index=True)
+    df = pd.concat([s, a, df[df["family"] == "Own"]], ignore_index=True)
     limit = c.max_additional_cost_eur
-    df["within_limit"] = df["cost_eur"] <= limit if limit is not None else np.isfinite(df["cost_eur"])
+    df["within_limit"] = df["cost_eur"] <= limit * (1 + 1e-6) + 1.0 if limit is not None else np.isfinite(df["cost_eur"])
     df.attrs["limit"] = limit
+    df.attrs["dropped"] = [f"{r['label']} ({r['implied_temp']:.2f} °C)" for _, r in dropped.iterrows()]
     return df
 
 

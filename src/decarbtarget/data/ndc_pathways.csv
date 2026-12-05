@@ -1,0 +1,18 @@
+# National pledges (NDCs) as GHG reduction vs 2019, used for the "national pledges" rung
+# (the same idea as the TPI "National Pledges" benchmark, applied with the company's sales split).
+# Conversions to a 2019 base are our own (ASSUMPTION); pledge values VERIFY against the NDC texts.
+# EU27: NDC 2030 -55 % net vs 1990, 2035 -66.25 to -72.5 % vs 1990 (mid used); EU 2019 about -24 % vs 1990.
+# USA: 2021 NDC (-50 to -52 % vs 2005) is void after the Paris withdrawal (effective Jan 2026);
+#      a current-policies proxy is used instead (ASSUMPTION).
+# China: emissions peak before 2030; 2035 NDC -7 to -10 % from peak; peak assumed about +8 % vs 2019.
+# Japan: -46 % (2030) and -60 % (2035) vs FY2013; FY2019 about -14 % vs FY2013.
+# India: intensity pledge; absolute growth assumed (ASSUMPTION).
+# World: UNFCCC NDC synthesis reports 2024/2025, aggregate about -3 % (2030) and -10 % (2035) vs 2019.
+region,red_2030,red_2035,status,verified
+EU27,0.41,0.59,NDC,VERIFY
+Germany,0.45,0.60,national law (KSG) -65 % vs 1990 by 2030,VERIFY
+USA,0.10,0.15,current policies proxy (no NDC),ASSUMPTION
+China,-0.08,0.00,NDC,VERIFY
+Japan,0.37,0.53,NDC,VERIFY
+India,-0.30,-0.40,intensity NDC (absolute growth),ASSUMPTION
+World,0.03,0.10,NDC aggregate,VERIFY

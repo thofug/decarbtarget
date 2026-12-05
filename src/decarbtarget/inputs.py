@@ -56,6 +56,9 @@ class Measure:
 
     abatement_t      tCO2e per year once fully effective
     cost_eur_per_t   specific abatement cost (levelised, EUR per tCO2e)
+    side_effects     emissions the measure adds or removes elsewhere, in t per t abated, by
+                     column, e.g. {"s3_1": 0.25} for a faster BEV ramp that raises supply chain
+                     emissions. Positive = increase. Netted within the scope group of the gap.
     """
 
     name: str
@@ -64,6 +67,11 @@ class Measure:
     abatement_t: float
     cost_eur_per_t: float
     ramp_years: int = 1
+    side_effects: dict = field(default_factory=dict)
+
+    def net_share(self, cols: list[str]) -> float:
+        """Net abatement per t gross abatement, for a gap measured over ``cols``."""
+        return 1.0 - sum(v for k, v in self.side_effects.items() if k in cols)
 
     def abatement(self, year: int) -> float:
         if year < self.start_year:
@@ -99,6 +107,7 @@ class Company:
     max_additional_cost_eur: float | None = None   # cumulative over the target period
     discount_rate: float = 0.0
     fallback_cost_eur_per_t: float | None = None   # for gaps no listed measure closes
+    sales_regions: dict = field(default_factory=dict)  # share of sales per region (national pledges)
 
     # ------------------------------------------------------------------ series
     def emissions(self, apply_events: bool = True) -> pd.DataFrame:
@@ -182,7 +191,10 @@ def _columns(it: dict) -> list[str]:
 def _measures(items: list | None) -> list[Measure]:
     return [Measure(name=it["name"], columns=_columns(it), start_year=int(it["start_year"]),
                     abatement_t=float(it["abatement_t"]), cost_eur_per_t=float(it["cost_eur_per_t"]),
-                    ramp_years=int(it.get("ramp_years", 1))) for it in items or []]
+                    ramp_years=int(it.get("ramp_years", 1)),
+                    side_effects={(f"s3_{int(k)}" if str(k).isdigit() else str(k)): float(v)
+                                  for k, v in (it.get("side_effects") or {}).items()})
+            for it in items or []]
 
 
 def _events(items: list | None) -> list[Event]:
@@ -233,6 +245,7 @@ def company_from_dict(d: dict) -> Company:
         sda_activity=c.get("sda_activity"),
         value_added_column=c.get("value_added_column", "value_added_usd"),
         measures=_measures(d.get("measures")),
+        sales_regions={str(k): float(v) for k, v in (c.get("sales_regions") or {}).items()},
         max_additional_cost_eur=(float(d["cost"]["max_additional_eur"])
                                  if d.get("cost", {}).get("max_additional_eur") is not None else None),
         discount_rate=float(d.get("cost", {}).get("discount_rate", 0.0)),
