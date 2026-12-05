@@ -23,7 +23,11 @@ abatement and cost, and a maximum additional cost. The tool then walks down a la
    budgets), the EU Climate Transition Benchmark rate and national pledges weighted by the
    company's sales regions. The tool keeps only those less ambitious than the least ambitious
    SBTi rung, so they act as fallbacks rather than competitors. The report lists the dropped
-   ones.
+   ones. It also removes alternatives the company has already achieved: a target at or above
+   the last actual emissions of a scope group (typical for AR6 or pledge pathways measured from
+   2019 when the company has cut since). Such a target allows emissions to grow from today,
+   costs nothing and would win every tight budget; no investor accepts it, and SBTi rejects
+   targets that are met at submission. The report lists these as "already achieved".
 3. The own target: planning round plus everything the cost limit buys, cheapest measures
    first over all scopes. It always fits the limit by construction and shows what the money
    buys if no external standard binds.
@@ -61,10 +65,18 @@ price of each step up.
 **Cost model.** The gap per scope group is the forecast minus the target in the target year.
 Measures that act on the group's columns close it in merit order, cheapest first, with
 fractional deployment of the last measure. Cost per measure is the deployed share times its
-abatement in each year from its start to the target year, times its cost per tonne,
+abatement in each year from its start to the cost horizon, times its cost per tonne,
 discounted to the submission year. A gap left after all listed measures is priced at the
 fallback rate, ramped linearly from the submission year to the target year. Without a
-fallback rate the rung counts as not closable. S1+2 and S3 are priced separately because
+fallback rate the rung counts as not closable. The report shows which share of each rung's
+cost comes from the fallback rate, and flags rungs where it exceeds half: their cost reflects
+the fallback price more than the listed measures.
+
+The cost horizon is the latest target year on the ladder, the same for every rung, and the
+cost limit applies to that horizon. Rungs with an earlier target year keep their measures and
+fallback at target-year level until the horizon (ASSUMPTION: deployment held, no further
+scale-up). Why: V1.3.1 rungs end two years later than V2.0 rungs; summing each to its own
+target year made the V1.3.1 rungs look dearer only because they count more years. S1+2 and S3 are priced separately because
 SBTi validates them separately: an S1+2 overachievement does not pay for an S3 gap.
 
 Why a merit order: it is the standard MAC logic and needs only data a planning team has
@@ -73,9 +85,9 @@ Why a merit order: it is the standard MAC logic and needs only data a planning t
 per tonne abated, by column. A faster BEV ramp, for example, cuts use-phase emissions but
 raises supply chain emissions through the battery. The merit order ranks measures by cost per
 net tonne inside the scope group of the gap; the MAC curve nets side effects over all scopes.
-Side effects that fall into the other scope group are not charged there (ASSUMPTION). Why cumulative to the target year: the
-budget question in a planning round is "how much do we spend until the target is due",
-not the cost in a single year.
+Side effects that fall into the other scope group are not charged there (ASSUMPTION). Why
+cumulative: the budget question in a planning round is "how much do we spend until the
+targets are due", not the cost in a single year.
 
 **Common scale.** Each rung carries three temperature readings, so SBTi and alternative
 targets sit on one axis:
@@ -89,19 +101,25 @@ targets sit on one axis:
   like with like, and it does not depend on an allocation principle.
 - **Budget reading (primary otherwise).** The rung's all-scope path from 2026 to 2100 against
   the company's share of the IPCC AR6 budget under `temperature_principle` (default
-  grandfathering). SBTi rungs run on to a 10 % residual in their net-zero year; alternatives
-  continue at their own slope down to the residual. The tool solves for the warming level whose
+  grandfathering). After the target year every rung continues the pace of its own target path
+  until it reaches a residual of 10 % of today's emissions; removals then neutralise the
+  residual, so net emissions are zero. SDA rungs follow the sector pathway times forecast
+  activity instead. The tool solves for the warming level whose
   company budget equals the path's cumulative emissions. Why: it counts every tonne, so it
-  compares targets with different target years and net-zero dates. It depends on the allocation
-  principle and on the tail assumption, which is why it is not primary where a sector benchmark
-  exists.
+  compares targets with different target years. Why the same tail for all rungs: a net-zero
+  year is a pledge, not a pathway. An earlier version let SBTi rungs fall to zero by their
+  net-zero year and others not; it then rated a self-derived target with fewer tonnes on every
+  scope warmer than an SBTi target, because the label counted more than the cuts. Net-zero
+  pledges now appear in their own column. The reading depends on the allocation principle and
+  on the tail, which is why it is not primary where a sector benchmark exists. Check: under the
+  same principle, a "carbon budget 1.7 °C" rung reads about 1.7 °C.
 - **AR6 reading (shown for comparison).** The reduction vs 2019 in the target year against the
   AR6 category medians C1 to C8. It compresses near 1.5 °C, because C1 to C3 differ little in
   2030, so the report shows it but does not rank by it.
 
 The report shows all three readings, because they can disagree: a carbon budget rung at
-2.0 °C can read 1.7 °C on the AR6 scale, and a rung that never reaches net zero reads warmer on
-the budget scale than its label. None of the readings is an SBTi or CDP rating.
+2.0 °C can read 1.7 °C on the AR6 scale, because the AR6 reading looks at one year and the
+budget reading at the whole path. None of the readings is an SBTi or CDP rating.
 
 **MAC curve.** Every run draws the marginal abatement cost curve of the additional measures in
 the target year (`fig_mac.png`, `mac.csv`). Bar width is net abatement in the target year,
@@ -183,6 +201,17 @@ Each weakness lists the options and the decision taken (December 2026).
 6. **V2 rungs use linear-to-residual pathways in SDA sectors.** (a) Placeholder. (b) SBTi V2
    sector pathways once published (due Q4 2026). (c) IEA NZE sector pathways where the licence
    allows. **Decision: keep (a) until the SBTi V2 sector pathways are out, then switch to (b).**
+
+**Plausibility check (December 2026).** A review of the three example cases found four
+problems, now fixed: (1) the budget reading ranked net-zero labels above tonnes (fixed: same
+tail for all rungs); (2) alternatives already achieved were recommended at zero cost (fixed:
+removed and listed); (3) rungs with different target years were costed over different
+horizons (fixed: one cost horizon); (4) the fallback price drove the cost of the top rungs
+unseen (fixed: fallback share per rung, sensitivity in the automaker case). Still open: the
+SDA placeholder pathway is shallow (about -45 % by 2040 for cement), so SDA rungs read near
+2 °C on the budget scale until official sector values replace it; the V1.3.1 scope 3 boundary
+is the smallest set above 67 %, not the cheapest one (in the automaker case it happens to be
+the cheaper one).
 
 ## Module 1: SBTi method selection
 

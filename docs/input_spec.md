@@ -45,7 +45,7 @@ events:                         # optional; applied to forecast years
     in_forecast: false          # true if the forecast already contains the effect
 
 cost:                           # optional; enables the target ladder recommendation
-  max_additional_eur: 6.0e+07   # cumulative to the target year, on top of the planning round
+  max_additional_eur: 6.0e+07   # cumulative to the latest target year on the ladder, on top of the planning round
   discount_rate: 0.05           # discount to the submission year
   fallback_eur_per_t: 250       # price for gaps no listed measure closes; omit = not closable
 

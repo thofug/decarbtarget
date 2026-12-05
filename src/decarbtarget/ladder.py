@@ -47,6 +47,7 @@ class Rung:
     s3_cover: list[str]
     note: str = ""
     nzy: int | None = None      # net-zero year behind the rung (None = company net-zero year)
+    sda_by: int | None = None   # base year of an SDA S1+2 target: the tail follows the sector pathway
 
 
 def _ref_year(c: Company) -> int:
@@ -93,7 +94,7 @@ def _sbti_rungs(c: Company) -> list[Rung]:
                 if sda is not None:
                     out.append(Rung("SBTi", "SBTi V1.3.1: 1.5 °C, sector pathway (SDA, mandatory)", rid, by, ty,
                                     sda, t3, cover, note="S1+2 from SDA intensity (indicative pathway, "
-                                                         "ASSUMPTION) x forecast activity", nzy=nzy))
+                                                         "ASSUMPTION) x forecast activity", nzy=nzy, sda_by=by))
                     if not cover:
                         break
                 else:
@@ -175,7 +176,7 @@ def _policy_rungs(c: Company, ty: int) -> list[Rung]:
     return out
 
 
-def _own_rung(c: Company, ty: int) -> Rung | None:
+def _own_rung(c: Company, ty: int, horizon: int | None = None) -> Rung | None:
     """Own target: planning round plus everything the cost limit buys (merit order over all scopes)."""
     if c.max_additional_cost_eur is None:
         return None
@@ -183,7 +184,7 @@ def _own_rung(c: Company, ty: int) -> Rung | None:
     cats = c.s3_cols_present()
     cols = ["s1", "s2"] + cats
     det: list = []
-    max_abatement(c, cols, ty, c.max_additional_cost_eur, det)
+    max_abatement(c, cols, ty, c.max_additional_cost_eur, det, horizon=horizon)
     f12 = float(e.loc[ty, ["s1", "s2"]].sum())
     f3 = float(e.loc[ty, cats].sum()) if cats else 0.0
     a12 = sum(n for m, _, n in det if m is not None and set(m.columns) <= {"s1", "s2"})
@@ -214,15 +215,16 @@ def rung_path(c: Company, r: Rung, start: int = 2026, end: int = 2100) -> pd.Ser
     """All-scope emissions path implied by a rung, from ``start`` to ``end``.
 
     Covered groups run linearly from the last actual year to the target, uncovered scope 3
-    categories follow the planning round to the target year. After the target year:
-    SBTi rungs (net-zero commitment) run linearly to 10 % of the last actual value in the
-    net-zero year and are zero afterwards (residual neutralised); all other rungs continue the
-    pace of their own target path (never rising) down to that 10 % residual, which stays.
+    categories follow the planning round to the target year. After the target year every rung,
+    SBTi or not, continues the pace of its own target path (never rising) until it reaches a
+    residual of 10 % of the last actual value; from then on removals neutralise the residual
+    (net zero), so net emissions are zero. A rung with no reduction stays flat. Why the same tail for all: a net-zero year is a
+    commitment, not a pathway; giving only SBTi rungs a path to zero would rank rungs by their
+    label instead of the tonnes they cut. The net-zero year is reported in its own column.
     ASSUMPTION: linear segments."""
     e = c.emissions()
     cats = c.s3_cols_present()
     last, ty = c.last_actual_year, r.target_year
-    nzy = max(r.nzy or c.net_zero_year, ty + 1)
     cover = list(r.s3_cover) if r.s3_target is not None else []
     groups = [(["s1", "s2"], r.s12_target)]
     if cover:
@@ -235,11 +237,17 @@ def rung_path(c: Company, r: Rung, start: int = 2026, end: int = 2100) -> pd.Ser
         v_ty = float(e.loc[ty, cols].sum()) if tgt is None else float(tgt)
         resid = RESIDUAL * a
         pre = a + (v_ty - a) * (years - last) / max(1, ty - last)
-        if r.family == "SBTi":
-            post = np.where(years <= nzy, v_ty + (resid - v_ty) * (years - ty) / (nzy - ty), 0.0)
-        else:
-            slope = min(0.0, (v_ty - a) / max(1, ty - last))
-            post = np.maximum(v_ty + slope * (years - ty), min(resid, v_ty))
+        slope = min(0.0, (v_ty - a) / max(1, ty - last))
+        line = v_ty + slope * (years - ty)
+        if r.sda_by is not None and cols == ["s1", "s2"]:
+            # SDA rung: the sector pathway, not the near-term pace, sets the path after the target year
+            yrs = [y for y in c.activity.index if y >= ty]
+            vals = [_sda_s12(c, r.sda_by, y) for y in yrs]
+            if len(yrs) > 1 and all(v is not None for v in vals):
+                sl = min(0.0, (vals[-1] - vals[-2]) / (yrs[-1] - yrs[-2]))
+                line = np.where(years <= yrs[-1], np.interp(years, yrs, vals), vals[-1] + sl * (years - yrs[-1]))
+                slope = min(slope, sl) if sl < 0 else slope
+        post = np.where(line > resid, line, 0.0) if slope < 0 else np.full(len(years), v_ty)
         y = np.where(years <= ty, pre, post)
         if tgt is None:   # planning round up to the target year
             fc = e[cols].sum(axis=1)
@@ -325,19 +333,31 @@ def build_ladder(c: Company) -> pd.DataFrame:
     rows = []
     sbti = _sbti_rungs(c)
     alt_ty = c.target_year or (sbti[-1].target_year if sbti else c.last_actual_year + 5)
-    own = _own_rung(c, alt_ty)
-    rungs = sbti + _alternative_rungs(c, alt_ty) + _policy_rungs(c, alt_ty) + ([own] if own else [])
+    ext = sbti + _alternative_rungs(c, alt_ty) + _policy_rungs(c, alt_ty)
+    # one cost horizon for all rungs, so costs to different target years compare
+    horizon = max([r.target_year for r in ext] + [alt_ty])
+    own = _own_rung(c, alt_ty, horizon)
+    rungs = ext + ([own] if own else [])
+    e = c.emissions()
+    last = c.last_actual_year
     for r in rungs:
-        g12 = close_gap(c, ["s1", "s2"], r.s12_target, r.target_year)
-        g3 = close_gap(c, r.s3_cover, r.s3_target, r.target_year) if r.s3_target is not None else None
+        g12 = close_gap(c, ["s1", "s2"], r.s12_target, r.target_year, horizon)
+        g3 = close_gap(c, r.s3_cover, r.s3_target, r.target_year, horizon) if r.s3_target is not None else None
         cost = g12.cost_eur + (g3.cost_eur if g3 else 0.0)
+        fb = g12.fallback_eur + (g3.fallback_eur if g3 else 0.0)
+        # a target at or above today's emissions in a scope group is already achieved
+        met = r.family == "Alternative" and (
+            r.s12_target >= float(e.loc[last, ["s1", "s2"]].sum())
+            or (r.s3_target is not None and r.s3_target >= float(e.loc[last, r.s3_cover].sum())))
         used = [f"{n} ({s:.0%})" for n, s in g12.used + (g3.used if g3 else [])]
         rows.append({
             "family": r.family, "label": r.label, "rulebook": r.rulebook, "base_year": r.base_year,
             "target_year": r.target_year, "s12_target": r.s12_target, "s3_target": r.s3_target,
             "s3_cover": ",".join(x.replace("s3_", "") for x in r.s3_cover) if r.s3_target is not None else "",
             "gap_s12": g12.gap_t, "gap_s3": g3.gap_t if g3 else np.nan, "cost_eur": cost,
-            **temperatures(c, r), "measures": "; ".join(used), "note": r.note,
+            "fallback_eur": fb, "fallback_share": fb / cost if cost and np.isfinite(cost) else 0.0,
+            "net_zero_year": (r.nzy or c.net_zero_year) if r.family == "SBTi" else np.nan,
+            **temperatures(c, r), "measures": "; ".join(used), "note": r.note, "already_met": met,
         })
     df = pd.DataFrame(rows)
     # identical SBTi targets (e.g. SDA replaces ACA for every V1.3.1 ambition level): keep one row
@@ -352,13 +372,20 @@ def build_ladder(c: Company) -> pd.DataFrame:
     s = df[df["family"] == "SBTi"].sort_values(["implied_temp", "cost_eur"])
     sbti_floor = s["implied_temp"].max() if not s.empty else -np.inf
     alt = df[df["family"] == "Alternative"]
+    achieved = alt[alt["already_met"]]
+    alt = alt[~alt["already_met"]]
     a = alt[alt["implied_temp"] > sbti_floor + 1e-9]
     dropped = alt[alt["implied_temp"] <= sbti_floor + 1e-9]
     a = a.sort_values(["implied_temp", "cost_eur"])
     df = pd.concat([s, a, df[df["family"] == "Own"]], ignore_index=True)
     limit = c.max_additional_cost_eur
     df["within_limit"] = df["cost_eur"] <= limit * (1 + 1e-6) + 1.0 if limit is not None else np.isfinite(df["cost_eur"])
+    df = df.drop(columns="already_met")
     df.attrs["limit"] = limit
+    df.attrs["horizon"] = horizon
+    df.attrs["already_met"] = [f"{r['label']} (S1+2 {r['s12_target'] / 1e3:,.0f} kt vs {last} "
+                               f"{float(e.loc[last, ['s1', 's2']].sum()) / 1e3:,.0f} kt)"
+                               for _, r in achieved.iterrows()]
     df.attrs["dropped"] = [f"{r['label']} ({r['implied_temp']:.2f} °C)" for _, r in dropped.iterrows()]
     return df
 
@@ -379,7 +406,8 @@ def recommend(c: Company, ladder: pd.DataFrame) -> dict:
            "plan_temp": temperatures(c, plan)["implied_temp"], "target_year": ty}
     if c.max_additional_cost_eur is not None:
         own = ladder[ladder["family"] == "Own"]
-        ab, spent = max_abatement(c, ["s1", "s2"] + cats, ty, c.max_additional_cost_eur)
+        ab, spent = max_abatement(c, ["s1", "s2"] + cats, ty, c.max_additional_cost_eur,
+                                  horizon=ladder.attrs.get("horizon"))
         out.update(limit_temp=float(own["implied_temp"].iloc[0]) if not own.empty else np.nan,
                    limit_abatement=min(ab, f12 + f3), limit_spent=spent)
     return out

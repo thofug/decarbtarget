@@ -59,7 +59,7 @@ def questionnaire(path: str | Path = "case.yaml") -> None:
                        "scope": _ask("  scope (s1/s2/s3)", "s3"),
                        "structural": _ask("  structural boundary change (y/n)", "n").lower().startswith("y")})
     cost = {"max_additional_eur": _ask("Maximum additional decarbonisation cost beyond the planning round, "
-                                       "cumulative to the target year (EUR, empty = no limit)", None, float, optional=True),
+                                       "cumulative to the latest target year (EUR, empty = no limit)", None, float, optional=True),
             "discount_rate": _ask("Discount rate", 0.0, float),
             "fallback_eur_per_t": _ask("Cost for gaps no listed measure closes (EUR/t, empty = infeasible)", None, float, optional=True)}
     measures = []

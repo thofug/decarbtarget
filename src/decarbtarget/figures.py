@@ -263,7 +263,7 @@ def mac_figure(c: Company, ladder: pd.DataFrame, path: Path) -> pd.DataFrame:
                 va="top", ha="left", rotation=90)
     if c.max_additional_cost_eur is not None:
         cols = ["s1", "s2"] + c.s3_cols_present()
-        ab, _ = max_abatement(c, cols, ty, c.max_additional_cost_eur)
+        ab, _ = max_abatement(c, cols, ty, c.max_additional_cost_eur, horizon=ladder.attrs.get("horizon"))
         ax.axvline(ab / k, color=YELLOW, lw=1.6)
         ax.text(ab / k, ymax * 0.55, f" cost limit buys {ab / k:,.1f} {unit.split()[0]}", fontsize=6.5,
                 color="#7a5b00", rotation=90, va="center")

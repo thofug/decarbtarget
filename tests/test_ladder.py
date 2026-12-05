@@ -85,7 +85,7 @@ def test_new_rungs_present():
     c = load_company("examples/premium_automaker.yaml")
     lad = build_ladder(c)
     assert (lad["family"] == "Own").sum() == 1
-    labels = " ".join(lad["label"]) + " ".join(lad.attrs["dropped"])
+    labels = " ".join(lad["label"]) + " ".join(lad.attrs["dropped"]) + " ".join(lad.attrs["already_met"])
     assert "Climate Transition Benchmark" in labels and "National pledges" in labels
     own = lad[lad["family"] == "Own"].iloc[0]
     assert own["within_limit"]
@@ -118,3 +118,34 @@ def test_temperature_readings_automaker():
 def test_budget_reading_without_benchmark(c):
     lad = build_ladder(c)
     assert (lad["temp_basis"] == "budget").all()
+
+
+def test_already_met_alternatives_never_recommended():
+    c = load_company("examples/premium_automaker.yaml")
+    lad = build_ladder(c)
+    e = c.emissions()
+    now12 = float(e.loc[c.last_actual_year, ["s1", "s2"]].sum())
+    alt = lad[lad["family"] == "Alternative"]
+    assert (alt["s12_target"] < now12).all()
+    assert any("AR6 C2" in x for x in lad.attrs["already_met"])
+
+
+def test_budget_reading_ranks_tonnes_not_labels():
+    """Same tail for all rungs: a rung with lower emissions on every scope reads cooler."""
+    from decarbtarget.ladder import Rung, temperatures
+    c = load_company("examples/industrial_manufacturer.yaml")
+    cats = c.s3_cols_present()
+    e = c.emissions()
+    ty = 2030
+    f12, f3 = float(e.loc[ty, ["s1", "s2"]].sum()), float(e.loc[ty, cats].sum())
+    sbti = Rung("SBTi", "x", "v2.0", 2025, ty, 0.8 * f12, 0.9 * f3, cats, nzy=2040)
+    own = Rung("Own", "y", "own", 2025, ty, 0.7 * f12, 0.85 * f3, cats)
+    assert temperatures(c, own)["temp_budget"] < temperatures(c, sbti)["temp_budget"]
+
+
+def test_common_cost_horizon_and_fallback_share():
+    c = load_company("examples/premium_automaker.yaml")
+    lad = build_ladder(c)
+    assert lad.attrs["horizon"] == int(lad["target_year"].max())
+    assert ((lad["fallback_share"] >= 0) & (lad["fallback_share"] <= 1)).all()
+    assert (lad.loc[lad["fallback_eur"] > 0, "measures"].str.contains("fallback")).all()

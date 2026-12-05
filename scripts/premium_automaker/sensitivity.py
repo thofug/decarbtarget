@@ -1,4 +1,5 @@
-"""Ladder pick across cost limits and BEV scenarios for the premium automaker case.
+"""Ladder pick across cost limits and BEV scenarios, and across fallback prices, for the
+premium automaker case.
 
 Run: python scripts/premium_automaker/sensitivity.py  (prints a Markdown table)
 """
@@ -23,6 +24,7 @@ SCENARIOS = {  # BEV share of deliveries; ASSUMPTION
                                        2030: 0.50, 2035: 0.70, 2040: 0.85},
 }
 LIMITS = [0.0, 0.05e9, 0.2e9, 0.5e9, 1.0e9, 1.5e9, 2.0e9, 6.0e9, 12e9]
+FALLBACKS = [250.0, 475.0, 700.0]   # EUR/t: low case, internal carbon price (base), high case; ASSUMPTION
 
 
 def short(label: str) -> str:
@@ -58,6 +60,29 @@ def main() -> None:
         lines.append(f"| {lim / 1e9:.2g} bn EUR | " + " | ".join(cells[(lim, n)] for n in SCENARIOS) + " |")
     lines.append("| (no measures) | " + " | ".join(cells[("plan", n)] for n in SCENARIOS) + " |")
     print("\n".join(lines))
+    fallback_table(bc.build())
+
+
+def fallback_table(d: dict) -> None:
+    """Cost of each SBTi rung and the pick at the case's own limit, per fallback price."""
+    res = {}
+    for fb in FALLBACKS:
+        dd = copy.deepcopy(d)
+        dd["cost"]["fallback_eur_per_t"] = fb
+        c = company_from_dict(dd)
+        lad = build_ladder(c)
+        res[fb] = (lad, recommend(c, lad))
+    lad0 = res[FALLBACKS[0]][0]
+    print("\n| Rung | " + " | ".join(f"{fb:.0f} EUR/t" for fb in FALLBACKS) + " |")
+    print("|---|" + "---|" * len(FALLBACKS))
+    for label in lad0.loc[lad0["family"] == "SBTi", "label"]:
+        cells = []
+        for fb in FALLBACKS:
+            r = res[fb][0].set_index("label").loc[label]
+            cells.append(f"{r['cost_eur'] / 1e9:.1f} bn ({r['fallback_share']:.0%} fallback)")
+        print(f"| {short(label)} | " + " | ".join(cells) + " |")
+    print("| **Pick at the case limit** | " + " | ".join(
+        short(res[fb][1]["pick"]["label"]) if res[fb][1]["pick"] is not None else "-" for fb in FALLBACKS) + " |")
 
 
 if __name__ == "__main__":

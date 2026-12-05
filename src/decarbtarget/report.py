@@ -120,7 +120,9 @@ def ladder_md(c: Company, ladder: pd.DataFrame, rec: dict) -> str:
     limit = ladder.attrs.get("limit")
     out = ["## Step 0: target ladder under the cost limit", ""]
     out.append(f"Cost limit for measures beyond the planning round: **{_eur(limit) if limit is not None else 'none set'}** "
-               f"(cumulative to the target year, discounted at {c.discount_rate:.0%} to {c.submission_year}).")
+               f"(cumulative to {ladder.attrs.get('horizon', 'the target year')}, the latest target year on the ladder, "
+               f"discounted at {c.discount_rate:.0%} to {c.submission_year}; rungs with an earlier target year keep "
+               "paying for their measures until then).")
     if c.fallback_cost_eur_per_t is None:
         out.append("\n*Warning:* no fallback price set, so any gap the listed measures cannot close counts as "
                    "not closable. Set `cost.fallback_eur_per_t` (e.g. an internal carbon price).")
@@ -142,13 +144,15 @@ def ladder_md(c: Company, ladder: pd.DataFrame, rec: dict) -> str:
         out.append(f"Full cost limit spent on the cheapest measures: {rec['limit_abatement'] / 1e3:,.0f} kt abated in "
                    f"{rec['target_year']}, implied {rec['limit_temp']:.2f} °C.")
     out += ["", "| # | Family | Target | Rulebook | BY | TY | S1+2 target | S3 target | S3 cover | Gap S1+2 | Gap S3 | "
-            "Add. cost | Implied °C | AR6 °C | Budget °C | Within limit |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+            "Add. cost | of which fallback | NZ year | Implied °C | AR6 °C | Budget °C | Within limit |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for i, r in ladder.iterrows():
         s3t = None if r["s3_target"] is None or pd.isna(r["s3_target"]) else r["s3_target"]
         out.append(f"| {i + 1} | {r['family']} | {r['label']} | {r['rulebook']} | {r['base_year']} | {r['target_year']} | "
                    f"{_num(r['s12_target'])} | {_num(s3t)} | {r['s3_cover'] or '-'} | {_num(r['gap_s12'])} | "
-                   f"{_num(r['gap_s3'])} | {_eur(r['cost_eur'])} | {r['implied_temp']:.2f} ({r['temp_basis']}) | "
+                   f"{_num(r['gap_s3'])} | {_eur(r['cost_eur'])} | {r['fallback_share']:.0%} | "
+                   f"{'-' if pd.isna(r['net_zero_year']) else int(r['net_zero_year'])} | "
+                   f"{r['implied_temp']:.2f} ({r['temp_basis']}) | "
                    f"{r['temp_ar6']:.2f} | {r['temp_budget']:.2f} | "
                    f"{'yes' if r['within_limit'] else 'no'} |")
     out += ["", "Negative gaps mean the planning round already beats the target. Measures used by each rung:", ""]
@@ -160,10 +164,16 @@ def ladder_md(c: Company, ladder: pd.DataFrame, rec: dict) -> str:
     if ladder.attrs.get("dropped"):
         out += ["", "Alternatives at least as ambitious as the SBTi minimum (not used as fallbacks): "
                 + "; ".join(ladder.attrs["dropped"]) + "."]
+    if ladder.attrs.get("already_met"):
+        out += ["", "Alternatives already achieved (target at or above today's emissions in a scope group; not "
+                "credible as a target and never recommended): " + "; ".join(ladder.attrs["already_met"]) + "."]
+    if (ladder["fallback_share"] > 0.5).any():
+        out += ["", "*Note:* where the fallback share exceeds 50 %, the rung's cost depends mainly on the fallback "
+                f"price ({c.fallback_cost_eur_per_t:,.0f} EUR/t), not on the listed measures."]
     out += ["", "Implied temperature (used for ranking): the sector benchmark reading where the case has one "
             "(TPI-type intensity benchmarks, e.g. new-vehicle gCO2/km for automakers), otherwise the budget "
-            "reading. Budget reading: the rung's all-scope path 2026-2100 (SBTi rungs to net zero, others at "
-            "their own pace) against the company's IPCC AR6 budget share under "
+            "reading. Budget reading: the rung's all-scope path 2026-2100 (every rung continues its own pace "
+            "after the target year down to a 10 % residual, then net zero; net-zero pledges do not count as a pathway) against the company's IPCC AR6 budget share under "
             f"{c.temperature_principle}. AR6 reading: reduction vs 2019 in the target year against AR6 category "
             "medians; it compresses near 1.5 °C and is shown for comparison only. None of these is an SBTi or "
             "CDP rating.", ""]
