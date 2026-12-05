@@ -1,4 +1,4 @@
-# Agent layer: input mapping and repo plan (milestone 1, for approval)
+# Agent layer: input mapping and repo plan
 
 ## 1. Mapping: extracted report fields to optimiser inputs
 
@@ -107,11 +107,14 @@ Makefile                       make eval
 CLI: `decarbtarget agent --company NAME [--years 5] [--budget EUR] [--interactive] [--model ...]`
 and `decarbtarget annotate --company NAME` for the gold templates.
 
-## 6. Decisions needed before milestone 2
+## 6. Decisions (approved December 2026)
 
-1. Company names: option (a), (b) or (c).
-2. Adapter A: both forecasts (trend and stated plan), or one.
-3. Adapter B: measure library, or fallback price only.
-4. Adapter C: required `--budget`, or a capex-derived default.
-5. Citation approach: structured output with page and quote plus Python check (proposed), or
-   the API's citations in a separate pass.
+1. Company names: (a). Names live only in git-ignored local files; committed results are
+   anonymised.
+2. Adapter A: both forecasts, trend and stated plan.
+3. Adapter B: public measure library, scaled to the company, fallback price for the rest.
+4. Adapter C: default from disclosed climate capex (ASSUMPTION); `--budget` overrides it, and
+   the agent adds 0.5x and 2x variants.
+5. Citations: structured output with page and quote, checked in Python.
+6. Units: the model extracts each value as reported (number and unit); Python converts to
+   tCO2e, so no model-made arithmetic enters a value.

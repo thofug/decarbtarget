@@ -45,7 +45,21 @@ def main(argv: list[str] | None = None) -> None:
         p.add_argument("--out", default=None)
     pi = sub.add_parser("init")
     pi.add_argument("path", nargs="?", default="case.yaml")
+    pa = sub.add_parser("agent", help="read published reports and recommend a target (needs the [agent] extra)")
+    pa.add_argument("--company", required=True, help="name or slug in companies.local.yaml")
+    pa.add_argument("--years", type=int, default=5, help="number of fiscal years (default 5)")
+    pa.add_argument("--year", type=int, default=None, help="one fiscal year only")
+    pa.add_argument("--stage", default="extract", choices=["acquire", "extract"],
+                    help="stop after this stage (later stages follow in the next milestones)")
+    pa.add_argument("--companies", default="companies.local.yaml")
+    pa.add_argument("--model", default=None, help="extraction model (overrides DECARB_MODEL)")
+    pa.add_argument("--offline", action="store_true", help="use cached responses only, no API calls")
     a = ap.parse_args(argv)
+
+    if a.cmd == "agent":
+        from .agent.run import run_agent
+        run_agent(a)
+        return
 
     if a.cmd == "init":
         from .interactive import questionnaire

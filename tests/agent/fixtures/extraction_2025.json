@@ -1,0 +1,139 @@
+{
+ "fiscal_year": 2025,
+ "framework": "GRI",
+ "company_profile": {
+  "revenue": {
+   "value": 12500,
+   "unit": "EUR million",
+   "citation": {
+    "page": 3,
+    "quote": "Group revenue 2025: EUR 12,500 million"
+   },
+   "confidence": "high",
+   "note": ""
+  },
+  "employees": {
+   "value": 41000,
+   "unit": "employees",
+   "citation": {
+    "page": 3,
+    "quote": "Employees: 41,000"
+   },
+   "confidence": "high",
+   "note": ""
+  },
+  "headquarters_country": null,
+  "industry": "industrial equipment",
+  "revenue_by_region": []
+ },
+ "scope1": {
+  "value": 1234000,
+  "unit": "t CO2e",
+  "citation": {
+   "page": 4,
+   "quote": "Scope 1                           1,234,000"
+  },
+  "confidence": "high",
+  "note": ""
+ },
+ "scope2_location": {
+  "value": 456000,
+  "unit": "t CO2e",
+  "citation": {
+   "page": 4,
+   "quote": "Scope 2 (location-based)            456,000"
+  },
+  "confidence": "high",
+  "note": ""
+ },
+ "scope2_market": {
+  "value": 210000,
+  "unit": "t CO2e",
+  "citation": {
+   "page": 4,
+   "quote": "Scope 2 (market-based)              210,000"
+  },
+  "confidence": "high",
+  "note": ""
+ },
+ "scope3_total": {
+  "value": 9870000,
+  "unit": "t CO2e",
+  "citation": {
+   "page": 4,
+   "quote": "Scope 3 total                     9,870,000"
+  },
+  "confidence": "high",
+  "note": ""
+ },
+ "scope3_by_category": [
+  {
+   "category": 1,
+   "reported": {
+    "value": 6100000,
+    "unit": "t CO2e",
+    "citation": {
+     "page": 4,
+     "quote": "Cat. 1 Purchased goods            6,100,000"
+    },
+    "confidence": "high",
+    "note": ""
+   }
+  },
+  {
+   "category": 11,
+   "reported": {
+    "value": 3770000,
+    "unit": "t CO2e",
+    "citation": {
+     "page": 4,
+     "quote": "Cat. 11 Use of sold products      3,770,000"
+    },
+    "confidence": "high",
+    "note": ""
+   }
+  }
+ ],
+ "total_reported": null,
+ "intensity_metrics": [],
+ "targets": [
+  {
+   "scope_coverage": "S1+2",
+   "base_year": 2019,
+   "base_year_value": null,
+   "target_year": 2030,
+   "reduction_pct": 42,
+   "target_type": "absolute",
+   "sbti_validated": "yes",
+   "net_zero": false,
+   "citation": {
+    "page": 5,
+    "quote": "Reduce scope 1 and 2 emissions by 42 % by 2030 from 2019"
+   },
+   "confidence": "high"
+  }
+ ],
+ "levers": [
+  {
+   "name": "renewable electricity share",
+   "kpi": "share of electricity from renewable sources",
+   "value": 78,
+   "unit": "%",
+   "citation": {
+    "page": 5,
+    "quote": "Renewable electricity share: 78 %"
+   },
+   "confidence": "high"
+  }
+ ],
+ "climate_capex": [],
+ "restatement_notes": [
+  {
+   "text": "2024 values restated after an acquisition.",
+   "citation": {
+    "page": 4,
+    "quote": "2024 values restated after an acquisition."
+   }
+  }
+ ]
+}
