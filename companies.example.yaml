@@ -1,0 +1,7 @@
+# Copy to companies.local.yaml (git-ignored) and fill in. Company names stay out of the repo.
+companies:
+  - name: Example Industries AG
+    slug: example            # folder name under data/ and out/
+    domain: example.com      # web search fallback only accepts PDFs on this domain
+    reports:                 # optional; missing years are searched on the domain
+      2025: https://www.example.com/sustainability-report-2025.pdf
