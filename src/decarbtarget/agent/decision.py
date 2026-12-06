@@ -9,9 +9,10 @@ The model gets three tools and no other numbers:
 - ``get_assumptions()`` returns the assumption list A1, A2, ...
 
 It answers with a structured ``Decision``: which run and row it recommends and why, each claim
-with references. Python then checks that every number in a claim occurs in the data the claim
-references; a claim that fails is sent back once, then dropped. The memo takes every number
-from the Python data, never from the model's text.
+with references. Figures go into claims as placeholders such as ``{R1.3.cost_eur}``, which
+Python fills in from the tool result, so the model never types a figure. A number it types
+anyway must occur in the data the claim references (to the precision written); a claim that
+fails is sent back once, then dropped. The memo takes every number from Python.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from decarbtarget import inputs, ladder
 
 from . import adapter
 from .llm import ChatLLM
+from .memo import eur, pct, t, temp
 
 RUNS = {"R1": ("trend", 1.0), "R2": ("trend", 0.5), "R3": ("trend", 2.0),
         "R4": ("stated", 1.0), "R5": ("stated", 0.5), "R6": ("stated", 2.0)}
@@ -41,7 +43,8 @@ How to decide:
 - Prefer the trend forecast unless the evidence shows the company delivering on its targets.
 
 Rules:
-- Never compute, estimate or round a number yourself in a way that produces a value not in the tool results. Copy numbers exactly as the tools give them (you may shorten 1234567 to 1.23 million or 0.0567 to 5.67 %).
+- Write every figure as a placeholder {ID.field} that names a tool result and one of its fields, for example {R1.3.cost_eur}, {R1.3.required_rate_s12}, {R1.realised_rate_s12_location}, {E4.linear_rate}, {E9.on_track_pct}, {A11.value}. Python fills in the formatted value. Rates and shares are fractions in the tool results; Python shows them in percent. Negative rates mean falling emissions.
+- Never compute, estimate or type a number yourself, except years. A typed number must appear in the referenced tool results.
 - Every claim lists the ids of the tool results it rests on (R<n>.<k>, R<n>, E<n>, A<n>).
 - Name the assumptions the recommendation depends on most.
 - Write plain English for a board member."""
@@ -215,8 +218,55 @@ def _compact(e: dict) -> dict:
 
 _SCALE = {"bn": 1e9, "billion": 1e9, "mn": 1e6, "million": 1e6, "m": 1e6, "mt": 1e6, "k": 1e3, "kt": 1e3,
           "thousand": 1e3}
-_NUM = re.compile(r"(?<![\w.])[-+−]?(\d[\d,]*(?:\.\d+)?)\s*(%|percent|bn|billion|mn|million|mt|kt|m|k|thousand)?(?![\w])",
+_PCT = ("%", "percent", "per cent")
+_NUM = re.compile(r"(?<![\w.])[-+−]?(\d[\d,]*(?:\.\d+)?)\s*(%|per ?cent|bn|billion|mn|million|mt|kt|m|k|thousand)?(?![\w])",
                   re.IGNORECASE)
+_PH = re.compile(r"\{(R\d(?:\.\d+)?|E\d+|A\d+)\.([A-Za-z0-9_]+)\}")
+_FRACTIONS = {"cagr", "fallback_share", "achieved_to_date", "required_to_date", "share"}
+
+
+def fmt_value(key: str, v) -> str:
+    """Display form of one tool-result field, so placeholders read like the memo tables."""
+    if v is None:
+        return "n/a"
+    if isinstance(v, str):
+        return v
+    if isinstance(v, bool):
+        return "yes" if v else "no"
+    if isinstance(v, (list, dict)):
+        return json.dumps(v, ensure_ascii=False)
+    if key.endswith("_t") or key in ("first_value", "last_value", "base_value", "target_value"):
+        return t(v)
+    if "eur" in key:
+        return eur(v)
+    if "temp" in key:
+        return temp(v)
+    if key == "on_track_pct":
+        return f"{v:.0f} %"
+    if key == "reduction_pct":
+        return f"{v:g} %"
+    if "rate" in key or key in _FRACTIONS:
+        return pct(v)
+    if "year" in key or key == "cost_horizon":
+        return str(int(v))
+    if key == "budget_factor":
+        return f"{v:g}x"
+    return f"{v:g}"
+
+
+def render(text: str, box: "Toolbox") -> tuple[str, list[str], list[str]]:
+    """Fill placeholders {ID.field}; returns (text, errors, ids used)."""
+    errs, ids = [], []
+
+    def sub(m):
+        rid, key = m.group(1), m.group(2)
+        data = box.lookup(rid)
+        if data is None or key not in data:
+            errs.append(f"placeholder {m.group(0)}: " + ("unknown id" if data is None else f"no field '{key}'"))
+            return m.group(0)
+        ids.append(rid)
+        return fmt_value(key, data[key])
+    return _PH.sub(sub, text), errs, ids
 _STRIP = [re.compile(r"\b[RAEC]\d+(?:\.\d+)?\b"),                                    # ids
           re.compile(r"(?i)\b(?:scopes?|s|cat(?:egory|egories)?)\s*\d+(?:\s*(?:\+|and|,|-)\s*\d+)*"),
           re.compile(r"(?i)\b(?:v|version)\s*\d+(?:\.\d+)*"), re.compile(r"(?i)\bC[1-8]\b")]
@@ -224,16 +274,16 @@ _STRIP = [re.compile(r"\b[RAEC]\d+(?:\.\d+)?\b"),                               
 
 def numbers(text: str) -> list[tuple[float, int, float, bool]]:
     """(value as written, decimals, scale, is_percent) for every number in a claim."""
-    t = text
+    s = _PH.sub(" ", text)
     for p in _STRIP:
-        t = p.sub(" ", t)
+        s = p.sub(" ", s)
     out = []
-    for m in _NUM.finditer(t):
+    for m in _NUM.finditer(s):
         raw, unit = m.group(1).replace(",", ""), (m.group(2) or "").lower()
         if not raw.replace(".", "").isdigit():
             continue
         d = len(raw.split(".")[1]) if "." in raw else 0
-        out.append((float(raw), d, _SCALE.get(unit, 1.0), unit in ("%", "percent")))
+        out.append((float(raw), d, _SCALE.get(unit, 1.0), unit in _PCT))
     return out
 
 
@@ -257,7 +307,8 @@ def number_supported(n: tuple[float, int, float, bool], vals: list[float]) -> bo
     half = 0.5 * 10 ** (-d)
     for v in vals:
         v = abs(v)
-        cands = [v * 100, v] if pct else [v / scale] if scale != 1.0 else [v, v / 1e9, v / 1e6, v / 1e3, v * 100]
+        # the written unit decides the scale; a bare number must match a value as it stands
+        cands = [v * 100, v] if pct else [v / scale]
         for c in cands:
             if abs(c - b) <= half + 1e-9 or (b and abs(c - b) / b <= 0.005):
                 return True
@@ -267,6 +318,8 @@ def number_supported(n: tuple[float, int, float, bool], vals: list[float]) -> bo
 def check_claims(claims: list[Claim], box: Toolbox) -> list[str]:
     errs = []
     for i, c in enumerate(claims):
+        _, perrs, _ = render(c.text, box)
+        errs += [f"claim {i + 1} ('{c.text[:60]}'): {e}" for e in perrs]
         data = [box.lookup(r) for r in c.refs]
         missing = [r for r, d in zip(c.refs, data) if d is None]
         if missing:
@@ -354,6 +407,19 @@ def _drop_failed(d: Decision, box: Toolbox, flags: list[str]) -> tuple[Decision 
             flags.append(f"{dropped} {name.replace('_', ' ')} dropped: numbers not traceable to tool results")
     deps = [a for a in d.assumption_dependencies if box.lookup(a) is not None]
     return d.model_copy(update={**keep, "assumption_dependencies": deps}), flags
+
+
+def render_decision(d: Decision, box: Toolbox) -> dict:
+    """The decision as stored and shown: placeholders filled in, the template kept for the audit trail,
+    placeholder ids added to the references."""
+    out = d.model_dump()
+    for name in ("rationale", "credibility_claims", "what_must_change"):
+        for c in out[name]:
+            text, _, ids = render(c["text"], box)
+            c["template"], c["text"] = c["text"], text
+            c["refs"] = list(dict.fromkeys(c["refs"] + ids))
+    out["source"] = "decision agent (figures filled in by Python, typed numbers checked against tool results)"
+    return out
 
 
 def python_decision(box: Toolbox) -> dict:

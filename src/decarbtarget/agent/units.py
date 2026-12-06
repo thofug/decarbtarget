@@ -6,9 +6,9 @@ import re
 
 _FACTORS = [  # (pattern on the normalised unit string, factor to tCO2e); first match wins
     (r"^(g|gram)", 1e-6),
-    (r"^(mt|mio\.?t|million t|millionen t|mill\.? t|million metric t)", 1e6),
+    (r"^(mt|mio\.? ?t|million t|millionen t|mill\.? ?t|million metric t)", 1e6),
     (r"^(gt|billion t|bn t)", 1e9),
-    (r"^(kt|thousand t|tsd\.? t|1,?000 t|thousand metric t)", 1e3),
+    (r"^(kt|thousand t|tsd\.? ?t|1[,.]?000 t|thousand metric t)", 1e3),
     (r"^(t|tonne|metric t|ton)", 1.0),
 ]
 
@@ -59,6 +59,8 @@ def currency_of(unit: str) -> str | None:
 
 
 def money_factor(unit: str) -> float:
+    if re.search(r"\bt(eur|€|usd|chf)\b|\bt€", unit.lower()):   # German TEUR = thousand euro
+        return 1e3
     u = unit.lower().replace("€", " € ").replace("$", " $ ")
     for pat, f in _SCALE:
         if re.search(pat, u):

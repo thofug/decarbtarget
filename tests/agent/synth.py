@@ -68,7 +68,8 @@ def year(fy: int, **kw) -> ReportYear:
     x = YearExtraction.model_validate(extraction(fy, **kw))
     fields = {"scope1": _f(x.scope1.value), "scope2_location": _f(S2L[fy]), "scope2_market": _f(S2M[fy]),
               "scope3_total": _f(C1[fy] + C11[fy]), "s3_1": _f(C1[fy]), "s3_11": _f(C11[fy])}
-    comps = [{"field": c["field"], "fiscal_year": c["fiscal_year"], "restated": c["restated"],
+    comps = [{"field": f"s3_{c['category']}" if c["field"] == "scope3_category" else c["field"],
+              "fiscal_year": c["fiscal_year"], "restated": c["restated"],
               "value": _f(c["reported"]["value"]).model_dump()} for c in kw.get("comparatives", ())]
     return ReportYear(company_slug="example", fiscal_year=fy, framework=x.framework, source_url="file://x",
                       pdf_sha256=f"sha{fy}", pages_sent=list(range(1, 7)), fields=fields, comparatives=comps,
@@ -81,4 +82,14 @@ def years() -> list[ReportYear]:
     out.append(year(2025, comparatives=[{"field": "scope1", "category": None, "fiscal_year": 2024,
                                          "reported": _rv(1_300_000), "restated": True}],
                     notes=["FY2024 scope 1 restated after a metering correction."]))
+    return out
+
+
+def years_with_base_year() -> list[ReportYear]:
+    """As ``years()``, and the FY2021 report prints FY2019 base-year values for scopes 1 and 2 only
+    (no scope 3), as many reports do."""
+    out = years()
+    comps = [{"field": f, "category": None, "fiscal_year": 2019, "reported": _rv(v), "restated": False}
+             for f, v in (("scope1", 1_500_000), ("scope2_location", 650_000), ("scope2_market", 450_000))]
+    out[0] = year(2021, comparatives=comps)
     return out

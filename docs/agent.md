@@ -12,8 +12,9 @@ the output:
 - It extracts values as printed (number and unit) with a page and a verbatim quote. Python
   converts units and checks that the quote and the number occur on that page.
 - It labels discontinuities in the time series. Python applies fixed rules to the numbers.
-- It chooses among optimiser runs and explains the choice. Python checks that every number in
-  the explanation occurs in the tool result it cites; the memo takes all figures from Python.
+- It chooses among optimiser runs and explains the choice. Figures in the explanation are
+  placeholders (`{R1.3.cost_eur}`) that Python fills in; a number the model types anyway must
+  occur in the tool result it cites. The memo takes all figures from Python.
 - Missing data becomes an assumption with an id, a basis and an approval status, never a guess.
 
 Why: a recommendation on a company's climate target has to survive an audit. A number with a
@@ -93,6 +94,11 @@ an assumption in `assumptions.yaml`:
 | fallback price | 75 EUR/t (EU ETS level) | what the rest costs if no measure in the library fits |
 | measures | `data/measure_library.csv`, scaled to the latest year | gives the MAC curve a shape; a disclosed renewable electricity share reduces the remaining potential |
 
+Gaps in the history are filled visibly: a year with scope 1 and 2 but no scope 3 (often a base
+year printed only as a comparative) takes the nearest year's scope 3, and a scope 3 category
+missing in some years takes the nearest year's value. Without this, scope 3 would read as zero
+in that year and fake a jump. Each fill appears as an adapter note in the memo (ASSUMPTION).
+
 Sectors that need SDA production data (cement, steel, power, ...) run as `cross_sector` with a
 note, because reports do not give production in a fixed form; the sector's measures stay.
 
@@ -103,9 +109,13 @@ trend and stated forecast at 0.5x, 1x and 2x the budget), `get_evidence()` and
 `get_assumptions()`. Every run row carries the required annual reduction rate, and every run
 the realised rate, both computed in Python. The model answers with a recommended run and row,
 claims with references, a credibility grade, what must change and the assumptions it depends on
-most. Python checks that the run and row exist and that each number in a claim occurs (to the
-precision written) in the referenced tool results. Failing claims go back once; claims that
-still fail are dropped and flagged. Why a tool loop and not one prompt: the model sees only
+most. Figures in claims are placeholders of the form `{ID.field}` (for example
+`{R1.3.cost_eur}` or `{E4.linear_rate}`); Python fills them in with the formatted value, so the
+model never types a figure. Python checks that the run and row exist, that every placeholder
+names a real field, and that any number typed anyway occurs in the referenced tool results at
+the precision and in the unit written (a bare "1.2" does not match 1,200,000 t; "1.2 million t"
+does). Failing claims go back once; claims that still fail are dropped and flagged. The memo
+keeps the template next to the filled-in text. Why a tool loop and not one prompt: the model sees only
 optimiser output, so it cannot invent a ladder, and the log shows which runs it looked at.
 
 ### 8 Approve and write the memo

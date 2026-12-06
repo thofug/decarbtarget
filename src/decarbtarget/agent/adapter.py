@@ -85,7 +85,30 @@ def history(rec: dict, s2_basis: str) -> tuple[dict[int, dict], list[str]]:
             row["s3"] = {1: total}
             notes.append(f"FY{y}: no scope 3 categories disclosed; total put in category 1")
         out[y] = row
+    _fill_gaps(out, notes)
     return out, notes
+
+
+def _fill_gaps(out: dict[int, dict], notes: list[str]) -> None:
+    """A year without any scope 3 value (often a base year printed only as a comparative) takes the
+    nearest year's scope 3; a category missing in a year takes the nearest year's value for that
+    category. Without this, scope 3 would read as zero there and fake a jump (ASSUMPTION)."""
+    full = [y for y, r in out.items() if r["s3"]]
+    if not full:
+        return
+    for y, r in out.items():
+        if not r["s3"]:
+            ref = min(full, key=lambda x: (abs(x - y), -x))
+            r["s3"] = dict(out[ref]["s3"])
+            notes.append(f"FY{y}: no scope 3 disclosed; FY{ref} scope 3 carried (ASSUMPTION)")
+    cats = sorted({c for r in out.values() for c in r["s3"]})
+    for c in cats:
+        have = [y for y, r in out.items() if c in r["s3"]]
+        for y, r in out.items():
+            if c not in r["s3"]:
+                ref = min(have, key=lambda x: (abs(x - y), -x))
+                r["s3"][c] = out[ref]["s3"][c]
+                notes.append(f"FY{y}: scope 3 category {c} not disclosed; FY{ref} value carried (ASSUMPTION)")
 
 
 # ---- assumptions ------------------------------------------------------------------------------

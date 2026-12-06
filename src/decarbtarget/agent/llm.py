@@ -154,7 +154,7 @@ class ClaudeLLM:
         res = ParseResult(text, usage, msg.model, False, msg.stop_reason)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"text": text, "usage": usage, "model": msg.model,
-                                    "stop_reason": msg.stop_reason, "request_id": msg._request_id,
+                                    "stop_reason": msg.stop_reason, "request_id": getattr(msg, "_request_id", None),
                                     "created": time.strftime("%Y-%m-%dT%H:%M:%S")}, indent=1))
         self._log(step, res, cost=cost_usd(msg.model, usage))
         return res
@@ -190,7 +190,7 @@ class ClaudeLLM:
         res = ChatResult([_block(b) for b in msg.content], msg.stop_reason, usage, msg.model, False)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"content": res.content, "stop_reason": res.stop_reason, "usage": usage,
-                                    "model": msg.model, "request_id": msg._request_id,
+                                    "model": msg.model, "request_id": getattr(msg, "_request_id", None),
                                     "created": time.strftime("%Y-%m-%dT%H:%M:%S")}, indent=1))
         self._log(step, res, cost=cost_usd(msg.model, usage))
         return res

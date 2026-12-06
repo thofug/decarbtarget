@@ -108,8 +108,9 @@ def run_agent(a) -> dict | None:
     if a.budget is not None:
         for it in items:
             if it["field"] == "budget_eur":
-                it.update(value=float(a.budget), basis="--budget on the command line; variants 0.5x and 2x",
-                          source="user", status="approved")
+                if it["status"] != "edited" or it["value"] != float(a.budget):
+                    it.update(proposed=it.get("proposed", it["value"]), value=float(a.budget), status="edited",
+                              basis="--budget on the command line; variants 0.5x and 2x")
     if a.interactive:
         items = approval.interactive(items)
     approval.save(items, apath)
@@ -127,7 +128,7 @@ def run_agent(a) -> dict | None:
     else:
         _need_key(a)
         dd, flags = decision.decide(llm, box, log=tool_log)
-        d = dd.model_dump() if dd else decision.python_decision(box)
+        d = decision.render_decision(dd, box) if dd else decision.python_decision(box)
         if dd is None:
             flags.append("decision agent gave no valid answer; optimiser pick shown")
     if stop == "decide":

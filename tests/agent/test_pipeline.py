@@ -21,8 +21,8 @@ from decarbtarget.eval import cli as eval_cli
 from decarbtarget.eval import metrics
 
 
-def _rec(years=None, llm=None, tmp_path=None):
-    path = (tmp_path or __import__("pathlib").Path("/tmp")) / "rec.json"
+def _rec(years=None, llm=None, *, tmp_path):
+    path = tmp_path / "rec.json"
     reconciliation.reconcile(years or synth.years(), llm=llm, out_path=path)
     return reconciliation.load(path)
 
@@ -100,6 +100,30 @@ def test_money_units():
     assert to_eur(12.5, "EUR bn") == (12.5e9, "EUR")
     assert to_eur(100, "USD million")[1] == "USD"
     assert to_eur(5, "%") == (None, None)
+    assert to_eur(5, "TEUR") == (5e3, "EUR") and to_eur(2, "Mrd. €") == (2e9, "EUR")
+
+
+def test_german_mass_units():
+    from decarbtarget.agent.units import to_tco2e
+    assert to_tco2e(1.2, "Mio. t CO2e") == 1.2e6 and to_tco2e(3, "Tsd. t CO2e") == 3e3
+
+
+def test_history_fills_scope3_gaps(tmp_path):
+    rec = _rec(synth.years_with_base_year(), tmp_path=tmp_path)
+    ev = evidence.build_evidence(rec)
+    vals = adapter.values(adapter.propose(rec, ev, ("cross_sector", "test")))
+    case, notes = adapter.build_case(rec, ev, vals)
+    h = case["emissions"]["history"]
+    assert h[2019]["s1"] == 1_500_000
+    assert h[2019]["s3"] == h[2021]["s3"]                      # carried, not zero
+    assert any("FY2019: no scope 3 disclosed" in n for n in notes)
+    # a category reported only in some years is carried into the others
+    ys = synth.years()
+    ys[4].fields["s3_4"] = ys[4].fields["s3_1"].model_copy(update={"value_tco2e": 200_000})
+    rec = _rec(ys, tmp_path=tmp_path)
+    h, notes = adapter.history(rec, "location")
+    assert all(h[y]["s3"][4] == 200_000 for y in h)
+    assert any("category 4" in n for n in notes)
 
 
 def test_propose_and_build_case_runs_the_optimiser(tmp_path):
@@ -160,6 +184,25 @@ def box(tmp_path):
     return decision.Toolbox(rec, ev, adapter.propose(rec, ev, ("cross_sector", "test")))
 
 
+def test_placeholders_are_filled_by_python(box):
+    r1 = box.run("R1")
+    rid = r1["pick"]
+    text, errs, ids = decision.render(f"Costs {{{rid}.cost_eur}} against a realised {{R1.realised_rate_s12_location}}.", box)
+    assert errs == [] and ids == [rid, "R1"]
+    row = box.lookup(rid)
+    assert memo.eur(row["cost_eur"]) in text and "%" in text
+    _, errs, _ = decision.render("{R1.1.nonsense} and {E99.value}", box)
+    assert len(errs) == 2
+
+
+def test_bare_numbers_need_matching_unit(box):
+    box.run("R1")
+    c = decision.Claim(text="Scope 1 fell to 1.2.", refs=["E1"])           # 1.2 without unit: not 1,200,000 t
+    assert decision.check_claims([c], box)
+    c = decision.Claim(text="Scope 1 fell to 1.2 million t.", refs=["E1"])
+    assert decision.check_claims([c], box) == []
+
+
 def test_numbers_parsing():
     ns = decision.numbers("Cut scope 1 and 2 by 5.7 % a year to 2030, costing 1.3 bn (R1.2, E4, V2.0)")
     assert (5.7, 1, 1.0, True) in ns and (1.3, 1, 1e9, False) in ns and (2030.0, 0, 1.0, False) in ns
@@ -170,7 +213,8 @@ def test_decision_loop_checks_numbers(box):
     r1 = box.run("R1")
     row = next(r for r in r1["rows"] if r["id"] == r1["pick"])
     good = {"recommended_run": "R1", "recommended_row": row["id"],
-            "rationale": [{"text": f"The pick targets {row['target_year']} within the limit.", "refs": [row["id"]]}],
+            "rationale": [{"text": f"The pick targets {row['target_year']} at {{{row['id']}.cost_eur}}.",
+                           "refs": [row["id"]]}],
             "credibility": "medium",
             "credibility_claims": [{"text": "Scope 1 fell from 1.4 million t to 1.2 million t.", "refs": ["E1"]}],
             "what_must_change": [{"text": "Raise the pace on scope 3.", "refs": ["E6"]}],
@@ -181,6 +225,8 @@ def test_decision_loop_checks_numbers(box):
     log = []
     d, flags = decision.decide(llm, box, log=log)
     assert d is not None and flags == [] and d.recommended_row == row["id"]
+    shown = decision.render_decision(d, box)
+    assert shown["rationale"][0]["template"] == good["rationale"][0]["text"]
     assert log[0]["tool"] == "run_ladder" and not log[0]["error"]
     assert "42%" in llm.seen[-1][-1]["content"]           # the failed claim went back to the model
     llm = FakeChat([_tool("get_evidence", {}), _final(bad), _final(bad)])
@@ -275,6 +321,9 @@ def test_run_agent_end_to_end_without_model(report_pdf, tmp_path, monkeypatch):
     res = run_agent(a)
     assert res["status"] == "final" and res["runs"]["R1"]["cost_limit_eur"] == 2e9
     assert not (out / "memo.md").read_text().startswith("> **DRAFT")
+    a.budget = None                                   # the --budget edit persists in assumptions.yaml
+    res = run_agent(a)
+    assert res["runs"]["R1"]["cost_limit_eur"] == 2e9 and res["status"] == "final"
     _ = dt
 
 
