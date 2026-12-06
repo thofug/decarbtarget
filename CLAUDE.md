@@ -34,6 +34,12 @@ No licence (all rights reserved): do not add a licence file or licence headers.
    Eight effort-sharing principles.
 4. `alignment.py`: temperature of the planning round. Budget-based (main) plus AR6 categories
    and CDP-WWF regression; AR6 and IGCC side by side.
+5. `agent/` (optional extra `[agent]`): reports -> extraction with page citations -> validation ->
+   reconciliation (model labels, Python rules) -> evidence -> assumptions.yaml (human approval) ->
+   decision tool loop on the ladder (runs R1-R6: trend/stated x budget 0.5/1/2) -> memo. Rule: the
+   model never computes an output number; claims are number-checked against tool results. `eval/`:
+   gold templates, metrics, LLM-only baseline, `make eval`. Method and limits: `docs/agent.md`.
+   Company names only in git-ignored files (`companies.local.yaml`, `data/`, `.cache/`, `out/`, `eval/`).
 
 ## Figures
 Use the dissertation palette from sipd (`figures.py` header lists the roles): navy = actual/plan
@@ -62,3 +68,6 @@ pytest
   only warns; V2 in SDA sectors waits for SBTi V2 sector pathways. Sector benchmarks only for
   automotive so far; add more sectors to `data/sector_benchmarks.csv`.
 - Module 2 for SDA intensity targets; FINZ module; sipd adapter.
+- Agent: not yet run on real reports (needs ANTHROPIC_API_KEY and PDFs); eval results pending.
+  Open: internal carbon price as an extracted field, intensity and category targets in the stated
+  forecast, SDA production data, Batch API for eval extractions.

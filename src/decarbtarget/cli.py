@@ -45,7 +45,42 @@ def main(argv: list[str] | None = None) -> None:
         p.add_argument("--out", default=None)
     pi = sub.add_parser("init")
     pi.add_argument("path", nargs="?", default="case.yaml")
+    pa = sub.add_parser("agent", help="read published reports and recommend a target (needs the [agent] extra)")
+    pa.add_argument("--company", required=True, help="name or slug in companies.local.yaml")
+    pa.add_argument("--years", type=int, default=5, help="number of fiscal years (default 5)")
+    pa.add_argument("--year", type=int, default=None, help="one fiscal year only")
+    pa.add_argument("--stage", default=None,
+                    choices=["acquire", "extract", "reconcile", "evidence", "assumptions", "decide", "memo"],
+                    help="stop after this stage (default: run to the memo)")
+    pa.add_argument("--pdf-dir", default=None, help="folder with uploaded report PDFs (<FY>.pdf or the year in the name)")
+    pa.add_argument("--companies", default="companies.local.yaml")
+    pa.add_argument("--interactive", action="store_true", help="approve, edit or reject each assumption")
+    pa.add_argument("--budget", type=float, default=None, help="cost limit in EUR (default: from climate capex)")
+    pa.add_argument("--model", default=None, help="extraction model (overrides DECARB_MODEL)")
+    pa.add_argument("--strong-model", default=None, help="reconciliation and decision model (DECARB_STRONG_MODEL)")
+    pa.add_argument("--no-llm", action="store_true",
+                    help="no model after extraction: no labels, no sector call, optimiser pick only")
+    pa.add_argument("--offline", action="store_true", help="use cached responses only, no API calls")
+    pn = sub.add_parser("annotate", help="write a gold-annotation template for the evaluation")
+    pn.add_argument("--company", required=True)
+    pn.add_argument("--years", type=int, default=5)
+    pn.add_argument("--companies", default="companies.local.yaml")
+    pe = sub.add_parser("eval", help="score extraction against gold files; writes eval/results.md")
+    pe.add_argument("--company", action="append", default=None, help="repeat; default: every eval/gold/*.yaml")
+    pe.add_argument("--runs", type=int, default=3, help="extraction runs for the stability metric")
+    pe.add_argument("--baseline", action="store_true", help="also score the LLM-only baseline (API calls)")
+    pe.add_argument("--anonymise", action="store_true", help="label companies A, B, C in the results")
+    pe.add_argument("--offline", action="store_true")
     a = ap.parse_args(argv)
+
+    if a.cmd == "agent":
+        from .agent.run import run_agent
+        run_agent(a)
+        return
+    if a.cmd in ("annotate", "eval"):
+        from .eval import cli as eval_cli
+        getattr(eval_cli, a.cmd)(a)
+        return
 
     if a.cmd == "init":
         from .interactive import questionnaire
